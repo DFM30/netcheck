@@ -1,19 +1,20 @@
 # NetCheck
 
-Utilitário de diagnóstico de conectividade desenvolvido em C++ para acompanhar a disponibilidade de um destino de rede ao longo do tempo.
+Projeto de utilitário C++ para diagnóstico contínuo de conectividade.
 
-**Estado:** protótipo; código-fonte original pendente de importação.
+**Estado:** protótipo inicial. O último executável confirmado apenas exibia uma mensagem de inicialização; o código completo de monitoramento ainda não foi recuperado.
 
-## Escopo
-- Testes periódicos de conectividade por ping.
-- Registro de resultados em CSV para análise posterior.
-- Parâmetros de intervalo e timeout.
+## Requisitos planejados
+- Testes periódicos por ping.
+- Registro de resultados em CSV.
+- Intervalo configurável, inicialmente 2 segundos.
+- Timeout de referência: 1 segundo.
 - Destino de referência: 1.1.1.1.
 
-## Ambiente de desenvolvimento
-C++, GCC/G++ via MSYS2 e GDB no Windows. Configuração de referência: intervalo de 2 segundos e timeout de 1 segundo.
+## Ambiente
+C++17, GCC/G++ via MSYS2 e GDB no Windows.
 
-## Próximas etapas
-Recuperar o código original, documentar a compilação, validar tratamento de falhas e testar a portabilidade.
+## Próximos passos
+Recuperar o código local, implementar ou verificar ping e CSV, adicionar testes, documentar compilação e avaliar portabilidade.
 
 Autor: Davi Freire Machado.
