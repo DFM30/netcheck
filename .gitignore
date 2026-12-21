@@ -1,4 +1,9 @@
-netcheck.exe
+*.exe
+*.obj
+/build/
 /netcheck
+/diagnostic-test
 netcheck.csv
 netcheck-demo.csv
+netcheck-rrs.csv
+netcheck-rrs-demo.csv

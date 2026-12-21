@@ -1,0 +1,33 @@
+name: RRS build and offline tests
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          call build.cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netcheck-rrs-0.2.0-windows
+          path: build/netcheck.exe
+          if-no-files-found: error
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic src/main.cpp src/network_windows.cpp -o netcheck
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic tests/diagnostic.cpp -o diagnostic-test
+          ./diagnostic-test
+          python3 tests/demo.py ./netcheck

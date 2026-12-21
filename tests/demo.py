@@ -10,16 +10,18 @@ with tempfile.TemporaryDirectory() as folder:
         return subprocess.run([str(exe), *args], cwd=folder, capture_output=True)
 
     for args in [("--intervalo", "999"), ("--testes", "0"), ("--testes", "4x"),
-                 ("--intervalo",), ("--demo", "--testes", "2")]:
+                 ("--intervalo",), ("--demo", "--testes", "2"),
+                 ("--diagnose", "--flush-dns")]:
         assert run(*args).returncode == 1
     for _ in range(2):
         run("--demo").check_returncode()
-    assert not (Path(folder) / "netcheck.csv").exists()
-    with (Path(folder) / "netcheck-demo.csv").open(newline="") as f:
+    assert not (Path(folder) / "netcheck-rrs.csv").exists()
+    with (Path(folder) / "netcheck-rrs-demo.csv").open(newline="") as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) == 12
-    assert [r["evento"] for r in rows] == ["", "", "", "ALERTA", "", "RECUPERADO"] * 2
-    assert [r["alerta_ativo"] for r in rows] == list("000110") * 2
-    assert [r["falhas_seguidas"] for r in rows] == list("012340") * 2
-    assert [r["rtt_ms"] for r in rows] == ["12", "", "", "", "", "18"] * 2
-print("OK")
+    ping = [r for r in rows if r["module"] == "ping"]
+    assert len(ping) == 12
+    assert [r["event"] for r in ping] == ["", "", "", "ALERT", "", "RECOVERED"] * 2
+    assert sum(r["event"] == "POSSIBLE_UPSTREAM_OR_TARGET_FAILURE" for r in rows) == 2
+    for module in ["interfaces", "adapter", "route", "gateway", "internet", "dns", "tcp", "trace/1", "trace/2", "rrs"]:
+        assert sum(r["module"] == module for r in rows) == 2
+print("Demo tests passed")
