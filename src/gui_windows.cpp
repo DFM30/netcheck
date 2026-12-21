@@ -73,7 +73,7 @@ void draw(HDC dc, RECT r, const std::wstring& text, HFONT font, COLORREF color,
 class App {
 public:
     HWND window{}, log{}, buttons[5]{};
-    HFONT regular{}, title{}, metric{}, small{}, mono{};
+    HFONT regular{}, title{}, metric{}, caption_font{}, mono{};
     Dashboard model;
     std::wstring status = L"Aguardando diagnóstico";
     bool running = false, closing = false, simulated = false, self_test = false;
@@ -243,7 +243,7 @@ public:
         for(int i=0;i<4;++i) {
             int x=24+i*(cw+12);
             fill(dc,{x,110,x+cw,174},RGB(255,255,255));
-            draw(dc,{x+12,116,x+cw-8,136},labels[i],small,muted);
+            draw(dc,{x+12,116,x+cw-8,136},labels[i],caption_font,muted);
             draw(dc,{x+12,136,x+cw-8,166},values[i],metric,i==0&&model.alert?red:ink);
         }
         int left=std::min(320,w/3);
@@ -260,13 +260,13 @@ public:
                 c=checks[i];
             }
             draw(dc,{36,y,left-60,y+30},names[i],regular,ink);
-            draw(dc,{left-85,y,left+12,y+30},c?check_text(*c):L"--",small,c?state_color(c->state):muted,
+            draw(dc,{left-85,y,left+12,y+30},c?check_text(*c):L"--",caption_font,c?state_color(c->state):muted,
                  DT_RIGHT|DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS|DT_NOPREFIX);
         }
         int y=273+6*38;
         draw(dc,{36,y,left+12,y+28},model.alert?L"ALERTA ICMP ATIVO":L"Incidente ICMP: sem alerta",regular,model.alert?red:green);
-        draw(dc,{36,y+28,left+12,y+53},L"Respostas: "+std::to_wstring(model.replies)+L" / "+std::to_wstring(model.samples),small,muted);
-        draw(dc,{24,r.bottom-40,w-24,r.bottom-10},L"* Interface ativa estimada. CSV local: "+std::wstring(simulated?L"netcheck-gui-demo.csv":L"netcheck-gui.csv"),small,muted);
+        draw(dc,{36,y+28,left+12,y+53},L"Respostas: "+std::to_wstring(model.replies)+L" / "+std::to_wstring(model.samples),caption_font,muted);
+        draw(dc,{24,r.bottom-40,w-24,r.bottom-10},L"* Interface ativa estimada. CSV local: "+std::wstring(simulated?L"netcheck-gui-demo.csv":L"netcheck-gui.csv"),caption_font,muted);
         EndPaint(window,&ps);
     }
     bool create(HWND hwnd) {
@@ -274,7 +274,7 @@ public:
         regular=CreateFontW(-17,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
         title=CreateFontW(-32,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
         metric=CreateFontW(-21,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
-        small=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
+        caption_font=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
         mono=CreateFontW(-15,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Consolas");
         const wchar_t* labels[]={L"Monitorar",L"Parar",L"Diagnosticar",L"Simular",L"Limpar DNS"};
         for(int i=0;i<5;++i) {
@@ -292,7 +292,7 @@ public:
     }
     ~App() {
         stop=true; if(worker.joinable()) worker.join();
-        for(auto font:{regular,title,metric,small,mono}) if(font) DeleteObject(font);
+        for(auto font:{regular,title,metric,caption_font,mono}) if(font) DeleteObject(font);
     }
 };
 LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
