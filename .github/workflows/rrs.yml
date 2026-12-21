@@ -1,0 +1,23 @@
+name: NetCheck RRS
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compilar e testar em Windows x64
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cd rrs
+          call build.cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NetCheck-RRS-0.1.0-win64
+          path: rrs/build/NetCheck.exe
+          if-no-files-found: error
