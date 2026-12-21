@@ -63,15 +63,18 @@ static Echo echo(const std::string& address, unsigned ttl, unsigned timeout) {
     if (count && code == IP_SUCCESS)
         return {{State::ok, "Echo reply", static_cast<int>(reply->RoundTripTime)}, responder, true};
     if (code == IP_TTL_EXPIRED_TRANSIT || code == IP_TTL_EXPIRED_REASSEM)
-        return {{State::fail, "TTL expired", count ? static_cast<int>(reply->RoundTripTime) : -1}, responder, false};
-    if (code == IP_REQ_TIMED_OUT || code == IP_DEST_NET_UNREACHABLE ||
+        return {{State::hop_reached, "TTL expired", count ? static_cast<int>(reply->RoundTripTime) : -1}, responder, false};
+    if (code == IP_REQ_TIMED_OUT) return {{State::no_response, "ICMP timeout"}, responder, false};
+    if (code == IP_DEST_NET_UNREACHABLE ||
         code == IP_DEST_HOST_UNREACHABLE || code == IP_DEST_PROT_UNREACHABLE ||
         code == IP_DEST_PORT_UNREACHABLE)
         return {{State::fail, "ICMP status " + std::to_string(code)}, responder, false};
     return {{State::error, "ICMP status " + std::to_string(code)}, responder, false};
 }
 Check Network::ping(const std::string& address, unsigned ttl, unsigned timeout) {
-    return echo(address, ttl, timeout).check;
+    auto check = echo(address, ttl, timeout).check;
+    if (check.state == State::hop_reached || check.state == State::no_response) check.state = State::fail;
+    return check;
 }
 
 static Check adapters(std::vector<Interface>& result) {
@@ -178,6 +181,7 @@ Diagnosis Network::diagnose(bool force_trace) {
     if (force_trace || d.internet.state != State::ok || d.tcp.state != State::ok) {
         for (unsigned ttl = 1; ttl <= 12; ++ttl) {
             auto e = echo(target, ttl, 500);
+            if (e.reached) e.check.state = State::destination_reached;
             d.hops.push_back({ttl, e.responder, e.check});
             if (e.reached || e.check.state == State::error) break;
         }

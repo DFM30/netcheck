@@ -1,0 +1,18 @@
+import csv
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+exe = Path(sys.argv[1]).resolve()
+with tempfile.TemporaryDirectory() as folder:
+    subprocess.run([str(exe), "--self-test"], cwd=folder, timeout=25, check=True)
+    assert not (Path(folder) / "netcheck-gui.csv").exists()
+    with (Path(folder) / "netcheck-gui-demo.csv").open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert [r["event"] for r in rows if r["module"] == "ping"] == [
+        "", "", "", "ALERT", "", "RECOVERED"
+    ]
+    assert any(r["event"] == "CHECKS_OK" for r in rows)
+    assert any(r["status"] == "DESTINATION_REACHED" for r in rows)
+print("GUI simulation smoke test passed")

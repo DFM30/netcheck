@@ -1,5 +1,12 @@
 #include "network.hpp"
 #include "report.hpp"
+#include "demo.hpp"
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 #include <algorithm>
 #include <charconv>
 #include <chrono>
@@ -21,21 +28,10 @@ static int number(const std::string& value, int min, int max) {
     return n;
 }
 
-static Diagnosis demo_diagnosis() {
-    Diagnosis d;
-    d.interfaces_status = {State::ok, "Simulated interfaces"};
-    d.interfaces.push_back({"Demo adapter", "192.0.2.10", "192.0.2.1", true});
-    d.route = {State::ok, "192.0.2.1"};
-    d.gateway = {State::ok, "Simulated gateway", 2};
-    d.internet = {State::fail, "Simulated timeout"};
-    d.dns = {State::fail, "Simulated resolver failure"};
-    d.tcp = {State::fail, "Simulated TCP timeout"};
-    d.hops = {{1, "192.0.2.1", {State::fail, "Simulated TTL expired", 2}},
-              {2, "", {State::fail, "Simulated timeout"}}};
-    return d;
-}
-
 int main(int argc, char** argv) try {
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+#endif
     int interval = 2000, limit = 0;
     bool demo = false, diagnose = false, flush = false;
     for (int i = 1; i < argc; ++i) {
@@ -46,7 +42,7 @@ int main(int argc, char** argv) try {
         else if (arg == "--intervalo" && i + 1 < argc) interval = number(argv[++i], 1000, 3600000);
         else if (arg == "--testes" && i + 1 < argc) limit = number(argv[++i], 1, 1000000);
         else if (arg == "--ajuda" || arg == "--help") {
-            std::cout << "NetCheck RRS 0.2.0\n"
+            std::cout << "NetCheck RRS 0.3.0\n"
                       << "netcheck [--intervalo MS] [--testes N]\n"
                       << "netcheck --diagnose | --demo | --flush-dns\n";
             return 0;

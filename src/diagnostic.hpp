@@ -3,7 +3,7 @@
 #include <vector>
 
 namespace rrs {
-enum class State { ok, fail, unavailable, error };
+enum class State { ok, fail, unavailable, error, hop_reached, no_response, destination_reached };
 struct Check {
     State state = State::unavailable;
     std::string detail;
@@ -15,6 +15,9 @@ inline const char* name(State s) {
         case State::fail: return "FAIL";
         case State::unavailable: return "UNAVAILABLE";
         case State::error: return "ERROR";
+        case State::hop_reached: return "HOP_REACHED";
+        case State::no_response: return "NO_RESPONSE";
+        case State::destination_reached: return "DESTINATION_REACHED";
     }
     return "ERROR";
 }

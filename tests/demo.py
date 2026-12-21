@@ -24,4 +24,6 @@ with tempfile.TemporaryDirectory() as folder:
     assert sum(r["event"] == "POSSIBLE_UPSTREAM_OR_TARGET_FAILURE" for r in rows) == 2
     for module in ["interfaces", "adapter", "route", "gateway", "internet", "dns", "tcp", "trace/1", "trace/2", "rrs"]:
         assert sum(r["module"] == module for r in rows) == 2
+    assert all(r["status"] == "HOP_REACHED" for r in rows if r["module"] == "trace/1")
+    assert all(r["status"] == "NO_RESPONSE" for r in rows if r["module"] == "trace/2")
 print("Demo tests passed")

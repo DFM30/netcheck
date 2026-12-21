@@ -1,5 +1,7 @@
 #include "../src/diagnostic.hpp"
 #include "../src/report.hpp"
+#include "../src/gui_model.hpp"
+#include "../src/demo.hpp"
 #include <cassert>
 using namespace rrs;
 int main() {
@@ -34,4 +36,21 @@ int main() {
     assert(d.classify() == "CHECKS_OK");
     assert(csv_field("a,\"b") == "\"a,\"\"b\"");
     assert(csv_field("=1+1") == "\"'=1+1\"");
+    Dashboard dashboard;
+    assert(dashboard.latency() == "--");
+    dashboard.update(Check{State::ok, "reply", 40}, false);
+    assert(dashboard.latency() == "40 ms");
+    assert(dashboard.samples == 1 && dashboard.replies == 1);
+    dashboard.update(Check{State::fail, "timeout"}, true);
+    assert(dashboard.latency() == "--" && dashboard.alert);
+    auto demo = demo_diagnosis();
+    dashboard.update(demo);
+    assert(dashboard.adapter() == "Demo adapter");
+    assert(dashboard.gateway_latency() == "2 ms");
+    assert(dashboard.trace() == "2 sondas");
+    demo.hops.push_back({3, "1.1.1.1", {State::destination_reached, "reply", 12}});
+    dashboard.update(demo);
+    assert(dashboard.trace() == "3 saltos");
+    assert(std::string(name(State::hop_reached)) == "HOP_REACHED");
+    assert(std::string(name(State::no_response)) == "NO_RESPONSE");
 }

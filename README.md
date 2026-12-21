@@ -1,8 +1,19 @@
 # NetCheck RRS — Rapid Response System
 
-**0.2.0 Alpha** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
+**0.3.0 Alpha** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
 
-A console network monitor and local incident diagnosis tool. The previous ping-only version is preserved in the branch `rrs-v0.1.0`.
+A Windows graphical and console network monitor and local incident diagnosis tool. Previous versions are preserved in branches `rrs-v0.1.0` and `rrs-v0.2.0`.
+
+## Graphical interface
+
+Open `netcheck-gui.exe`. The dashboard displays the latest latency, estimated active interface, gateway latency, traceroute, diagnostic checks, and session history.
+
+- **Monitorar** starts a full baseline diagnosis followed by continuous ping and periodic/incident diagnostics.
+- **Diagnosticar** runs all checks including traceroute; **Simular** exercises the incident and recovery flow with synthetic data only.
+- **Parar** requests a stop after the current operation completes. The interface stays responsive while diagnostic work runs on a background thread.
+- **Limpar DNS** requires an explicit confirmation. No other network configuration is changed.
+- The GUI appends reports to `netcheck-gui.csv`; demo reports are isolated in `netcheck-gui-demo.csv`. The CSV is written to the process working directory. Start it from a writable folder. The UI history is bounded and selectable/copyable.
+- The interface uses Wide Win32 APIs for UTF-8 adapter names; the terminal version requests UTF-8 output. Traceroute distinguishes an intermediate hop, no response and destination reached from actual failed probes.
 
 ## Modules
 
@@ -23,6 +34,8 @@ Open the MSYS2 UCRT64 terminal with G++ installed, navigate to the project direc
 
 ```bash
 g++ -std=c++17 -O2 -Wall -Wextra src/main.cpp src/network_windows.cpp -o netcheck.exe -liphlpapi -lws2_32
+g++ -std=c++17 -O2 -Wall -Wextra src/gui_windows.cpp src/network_windows.cpp -o netcheck-gui.exe -mwindows -liphlpapi -lws2_32 -luser32 -lgdi32
+./netcheck-gui.exe
 ./netcheck.exe --demo
 ./netcheck.exe --diagnose
 ./netcheck.exe
@@ -34,7 +47,9 @@ Alternatively, use the x64 Native Tools Command Prompt for Visual Studio 2022:
 build.cmd
 ```
 
-## Modes
+The MSVC script builds both executables in `build\`, and runs unit, console simulation and GUI simulation tests.
+
+## Modes (console)
 
 - No arguments: continuous ping and a full diagnosis every 60 seconds or on a new alert (three consecutive failed pings). A successful ping closes the ICMP alert. Local probe errors are distinguished from failed replies.
 - `--intervalo 5000 --testes 12`: 12 ping measurements with a five-second nominal interval.
@@ -54,12 +69,16 @@ Diagnostic classifications are hypotheses based on the selected targets. Ping or
 ## Code map
 
 - `src/main.cpp` — CLI, scheduler and incident flow.
+- `src/gui_windows.cpp` — native Win32 dashboard, events, buttons and background worker.
+- `src/gui_model.hpp` — dashboard state and display metrics.
+- `src/demo.hpp` — shared synthetic diagnosis.
 - `src/diagnostic.hpp` — result types, state transitions, diagnostic hypotheses and advice.
 - `src/network.hpp` — interface to live networking.
 - `src/network_windows.cpp` — Windows APIs and explicit DNS cache recovery.
 - `src/report.hpp` — CSV and console reporting.
 - `tests/diagnostic.cpp` — rules, state transitions and CSV escaping tests.
-- `tests/demo.py` — offline end-to-end test of the executable.
+- `tests/demo.py` — offline end-to-end test of the console executable.
+- `tests/gui_smoke.py` — starts the GUI with a hidden window and verifies its simulated CSV; no live network calls.
 
 ## Verify
 
@@ -78,4 +97,4 @@ g++ -std=c++17 -Wall -Wextra tests/diagnostic.cpp -o diagnostic-test
 python3 tests/demo.py ./netcheck
 ```
 
-Windows continuous monitoring, interface detection and DNS recovery still require live validation. Offline tests never flush DNS or modify the network.
+The previous version passed a real one-shot connectivity test on Windows. Continuous incidents, DNS recovery and graphical appearance still require field validation. Offline tests never flush DNS or modify the network.
