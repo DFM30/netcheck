@@ -81,7 +81,12 @@ void draw(HDC dc, RECT r, const std::wstring& text, HFONT font, COLORREF color,
 class App {
 public:
     HBRUSH brush=CreateSolidBrush(panel);
-    std::wstring previous;
+    HWND pages[2]{};
+    bool terminal_page=false;
+    std::deque<std::wstring> history;
+    size_t cursor=0;
+    std::wstring draft;
+    MonitorOptions sampling{};
     HWND window{}, input{}, log{}, buttons[5]{};
     HFONT regular{}, title{}, metric{}, caption_font{}, mono{};
     Dashboard model;
@@ -162,14 +167,16 @@ public:
                     // Collect a complete baseline first, then sample continuously.
                     diagnosis(report, network.diagnose());
                     auto next_diagnosis = steady_clock::now() + seconds(60);
+                    unsigned probes=0;
                     while (!stop) {
-                        auto next = steady_clock::now() + seconds(2);
+                        auto next = steady_clock::now() + milliseconds(sampling.interval);
                         bool was_active = m.active;
                         probe(report, m, network.ping("1.1.1.1"));
                         if (!stop && ((!was_active && m.active) || steady_clock::now() >= next_diagnosis)) {
                             diagnosis(report, network.diagnose());
                             next_diagnosis = steady_clock::now() + seconds(60);
                         }
+                        if(sampling.limit && ++probes>=sampling.limit) break;
                         while (!stop && steady_clock::now() < next)
                             std::this_thread::sleep_for(milliseconds(100));
                     }
@@ -261,6 +268,7 @@ public:
     void help() {
         append(L"NETCHECK  /  Console local pronto. Digite um comando e pressione Enter.");
         append(L" F1  monitorar       F2  parar       F3  diagnosticar");
+        append(L" monitorar 5000 12   /  12 pings, intervalo nominal de 5000 ms");
         append(L" F4  simular         F5  limpar dns (com confirmação)");
         append(L" cls  limpa a tela   ?   ajuda       Esc apaga a entrada");
         append(L" inventario  /  Exibir CPU, memória e espaço disponível");
@@ -269,15 +277,30 @@ public:
         append(L" firewall  /  Verificar os três perfis do Firewall");
         append(L" relatorio  /  Reexibir o último relatório técnico da rede");
         append(L" pasta  /  Mostrar a pasta de relatórios");
+        append(L" painel  /  Voltar ao painel");
+        append(L" terminal  /  Ampliar o terminal");
+        append(L" status  /  Ver estado e contadores da sessão");
+        append(L" versao  /  Mostrar versão");
     }
-    void execute(Command cmd) {
+    void select_page(bool terminal) {
+        terminal_page=terminal;
+        for(auto b:buttons) ShowWindow(b,terminal?SW_HIDE:SW_SHOWNA);
+        for(auto p:pages) InvalidateRect(p,nullptr,TRUE);
+        layout();
+        SetFocus(input);
+    }
+    void execute(Command cmd,MonitorOptions options={}) {
         if (closing) return;
         if (cmd == Command::hardware) { append(inventory()); return; }
         if (cmd == Command::security) { append(security_summary()); return; }
         if (cmd == Command::antivirus) { inspect(Mode::defender); return; }
         if (cmd == Command::firewall) { inspect(Mode::firewall); return; }
         if (cmd == Command::summary) { append(latest.empty()?L"Execute diagnosticar ou simular.":wide(latest)); return; }
-        if (cmd == Command::folder) { append(std::filesystem::current_path().wstring()); return; }
+        if (cmd == Command::folder) { std::error_code ec; auto path=std::filesystem::current_path(ec); append(ec?L"Pasta indisponível":path.wstring()); return; }
+        if (cmd == Command::panelView) { select_page(false); return; }
+        if (cmd == Command::termView) { select_page(true); return; }
+        if (cmd == Command::state) { append(status+L" | Respostas: "+std::to_wstring(model.replies)+L"/"+std::to_wstring(model.samples)+L" | RTT: "+wide(model.latency())); return; }
+        if (cmd == Command::version) { append(L"NetCheck RRS 1.0.0"); return; }
         if (cmd == Command::help) { help(); return; }
         if (cmd == Command::clear) { SetWindowTextW(log,L""); return; }
         if (cmd == Command::unknown) { append(L"Comando desconhecido. Digite ajuda."); return; }
@@ -287,7 +310,7 @@ public:
         }
         if (running) { append(L"Operação em curso. Use parar ou aguarde."); return; }
         switch(cmd) {
-            case Command::monitor: begin(Mode::monitor); break;
+            case Command::monitor: sampling=options; begin(Mode::monitor); break;
             case Command::diagnose: begin(Mode::diagnosis); break;
             case Command::simulate: begin(Mode::demo); break;
             case Command::flush:
@@ -301,24 +324,42 @@ public:
     }
     bool key(const MSG& msg) {
         if (msg.message!=WM_KEYDOWN) return false;
+        if(msg.wParam==VK_TAB && (GetKeyState(VK_CONTROL)&0x8000)) {
+            select_page(!terminal_page);
+            return true;
+        }
         if (msg.wParam>=VK_F1 && msg.wParam<=VK_F5) {
             if (!(msg.lParam & (1L<<30))) execute(actions[msg.wParam-VK_F1]);
             return true;
         }
         if (msg.hwnd!=input) return false;
-        if (msg.wParam==VK_ESCAPE) { SetWindowTextW(input,L""); return true; }
-        if (msg.wParam==VK_UP) {
-            SetWindowTextW(input,previous.c_str());
-            SendMessageW(input,EM_SETSEL,static_cast<WPARAM>(previous.size()),static_cast<LPARAM>(previous.size()));
+        wchar_t buf[81]{};
+        if(msg.wParam==VK_ESCAPE) {
+            cursor=history.size();
+            SetWindowTextW(input,L"");
             return true;
         }
-        if (msg.wParam!=VK_RETURN) return false;
-        wchar_t buf[81]{};
-        if (GetWindowTextW(input,buf,81)) {
-            previous=buf;
+        if(msg.wParam==VK_UP || msg.wParam==VK_DOWN) {
+            if(cursor==history.size()) { GetWindowTextW(input,buf,81); draft=buf; }
+            if(msg.wParam==VK_UP && cursor) --cursor;
+            if(msg.wParam==VK_DOWN && cursor<history.size()) ++cursor;
+            const auto& text=cursor==history.size()?draft:history[cursor];
+            SetWindowTextW(input,text.c_str());
+            SendMessageW(input,EM_SETSEL,text.size(),static_cast<LPARAM>(text.size()));
+            return true;
+        }
+        if(msg.wParam!=VK_RETURN) return false;
+        if(GetWindowTextW(input,buf,81)) {
             SetWindowTextW(input,L"");
-            append(L"rrs> "+previous);
-            execute(parse_command(previous));
+            MonitorOptions options;
+            auto cmd=parse_command(buf,&options);
+            if(cmd!=Command::unknown && (history.empty() || history.back()!=buf)) {
+                if(history.size()>=50) history.pop_front();
+                history.emplace_back(buf);
+            }
+            cursor=history.size();
+            append(std::wstring(L"rrs> ")+buf);
+            execute(cmd,options);
         }
         return true;
     }
@@ -326,6 +367,8 @@ public:
         auto dc=item.hDC;
         bool disabled=item.itemState & ODS_DISABLED;
         bool active=!disabled && (item.itemState & (ODS_SELECTED|ODS_FOCUS));
+        if(item.CtlID==106 || item.CtlID==107)
+            active=terminal_page==(item.CtlID==107);
         COLORREF color=disabled?RGB(113,142,130):item.CtlID==STOP?red:item.CtlID==DNS?amber:green;
         auto r=item.rcItem;
         fill(dc,r,color);
@@ -345,7 +388,10 @@ public:
             MoveWindow(buttons[i],x,158,width,34,TRUE);
             x+=width+8;
         }
-        MoveWindow(log,left+44,236,w-left-72,h-326,TRUE);
+        MoveWindow(pages[0],w-296,51,126,28,TRUE);
+        MoveWindow(pages[1],w-162,51,142,28,TRUE);
+        if(terminal_page) MoveWindow(log,30,121,w-60,h-213,TRUE);
+        else MoveWindow(log,left+44,236,w-left-72,h-326,TRUE);
         MoveWindow(input,88,h-66,w-120,24,TRUE);
         InvalidateRect(window,nullptr,TRUE);
     }
@@ -354,9 +400,13 @@ public:
         RECT r{}; GetClientRect(window,&r); fill(dc,r,bg);
         int w=r.right,h=r.bottom,left=std::min(320,w/3);
         draw(dc,{20,7,335,46},L">_ NETCHECK RRS",title,green);
-        draw(dc,{340,9,w-20,46},L"RAPID RESPONSE SYSTEM  //  v0.9.0 ALPHA",mono,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+        draw(dc,{340,9,w-20,46},L"RAPID RESPONSE SYSTEM  //  v1.0.0",mono,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
         fill(dc,{20,47,w-20,48},rule);
-        draw(dc,{20,49,w-20,80},(simulated?L"[ SIMULAÇÃO ]  ":L"[ IPv4 ]  ")+status,regular,simulated?amber:ink);
+        draw(dc,{20,49,w-304,80},(simulated?L"[ SIMULAÇÃO ]  ":L"[ IPv4 ]  ")+status,regular,simulated?amber:ink);
+        if(terminal_page) {
+            draw(dc,{20,82,w-20,111},L"// TERMINAL LOCAL    ajuda  /  comandos     ↑ ↓  /  histórico     Ctrl+Tab  /  painel",mono,muted);
+            fill(dc,{20,111,w-20,h-82},panel);
+        } else {
         const wchar_t* labels[]={L"LATÊNCIA",L"INTERFACE ATIVA*",L"GATEWAY",L"ROTA / TRACE"};
         const std::wstring values[]={wide(model.latency()),wide(model.adapter()),wide(model.gateway_latency()),wide(model.trace())};
         for(int i=0;i<4;++i) {
@@ -389,6 +439,7 @@ public:
         draw(dc,{32,y,left+8,y+step},!model.samples?L"ICMP / sem amostras":model.alert?L"ICMP / ALERTA ATIVO":L"ICMP / sem alerta",
              regular,!model.samples?muted:model.alert?red:green);
         draw(dc,{32,y+step,left+8,y+2*step},L"Respostas: "+std::to_wstring(model.replies)+L" / "+std::to_wstring(model.samples),mono,muted);
+        }
         fill(dc,{20,h-74,w-20,h-34},rule);
         fill(dc,{21,h-73,w-21,h-35},panel);
         draw(dc,{32,h-74,88,h-34},L"rrs>",metric,green);
@@ -419,6 +470,11 @@ public:
         if (!input || !brush) return false;
         SendMessageW(input,WM_SETFONT,reinterpret_cast<WPARAM>(regular),TRUE);
         SendMessageW(input,EM_SETLIMITTEXT,80,0);
+        for(int i=0;i<2;++i) {
+            pages[i]=CreateWindowW(L"BUTTON",i?L">_ Terminal":L"Painel",WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
+                0,0,0,0,hwnd,reinterpret_cast<HMENU>(static_cast<INT_PTR>(106+i)),nullptr,nullptr);
+            if(!pages[i]) return false;
+        }
         controls(); layout(); help(); return true;
     }
     ~App() {
@@ -451,9 +507,13 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return reinterpret_cast<LRESULT>(app->brush);
         }
         case WM_DRAWITEM:
-            if(wp>=START && wp<=DNS) { app->button(*reinterpret_cast<DRAWITEMSTRUCT*>(lp)); return TRUE; }
+            if(wp>=START && wp<=107) { app->button(*reinterpret_cast<DRAWITEMSTRUCT*>(lp)); return TRUE; }
             break;
         case WM_COMMAND:
+            if(HIWORD(wp)==BN_CLICKED && (LOWORD(wp)==106 || LOWORD(wp)==107)) {
+                app->select_page(LOWORD(wp)==107);
+                return 0;
+            }
             if(HIWORD(wp)==BN_CLICKED && LOWORD(wp)>=START && LOWORD(wp)<=DNS) {
                 app->execute(actions[LOWORD(wp)-START]);
                 SetFocus(app->input);
@@ -487,10 +547,26 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE,LPSTR command,int show) {
     if(!window) return 1;
     ShowWindow(window,app.self_test ? SW_HIDE : show); UpdateWindow(window);
     if(app.self_test) {
+        SendMessageW(window,WM_COMMAND,107,0);
+        if(!app.terminal_page || (GetWindowLongPtrW(app.buttons[0],GWL_STYLE)&WS_VISIBLE)) return 1;
+        app.execute(parse_command(L"painel"));
+        if(app.terminal_page) return 1;
+        app.execute(parse_command(L"terminal"));
+        if(!app.terminal_page) return 1;
         if(fw_status().empty() || av_status().empty()) return 1;
         app.execute(parse_command(L"seguranca"));
         app.execute(parse_command(L"inventario"));
         if(inventory().find(L"RAM")==std::wstring::npos) return 1;
+        MSG test{}; test.hwnd=app.input; test.message=WM_KEYDOWN; test.wParam=VK_RETURN;
+        SetWindowTextW(app.input,L"status");
+        app.key(test);
+        SetWindowTextW(app.input,L"simular && limpar dns");
+        app.key(test);
+        if(app.running || app.history.size()!=1) return 1;
+        test.wParam=VK_UP; app.key(test);
+        wchar_t recalled[81]{};
+        GetWindowTextW(app.input,recalled,81);
+        if(std::wstring(recalled)!=L"status") return 1;
         SetWindowTextW(app.input,L"Simular");
         MSG enter{}; enter.hwnd=app.input; enter.message=WM_KEYDOWN; enter.wParam=VK_RETURN;
         if(!app.key(enter) || !app.running || !app.simulated || GetWindowTextLengthW(app.input)) return 1;

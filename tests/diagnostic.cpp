@@ -19,6 +19,15 @@ int main() {
     assert(parse_command(L"firewall") == Command::firewall);
     assert(parse_command(L"relatorio") == Command::summary);
     assert(parse_command(L"pasta") == Command::folder);
+    assert(parse_command(L"painel") == Command::panelView);
+    assert(parse_command(L"terminal") == Command::termView);
+    assert(parse_command(L"status") == Command::state);
+    assert(parse_command(L"versao") == Command::version);
+    rrs::MonitorOptions args;
+    assert(parse_command(L"MONITORAR 5000 12",&args)==Command::monitor);
+    assert(args.interval==5000 && args.limit==12);
+    for(auto invalid:{L"monitorar 999 12",L"monitorar 5000 0",L"monitorar 5000 2 extra",L"monitorar 9999999999999 1"})
+        assert(parse_command(invalid)==Command::unknown);
     assert(parse_command(L"?") == Command::help);
     assert(parse_command(L"cls") == Command::clear);
     assert(parse_command(L" ") == Command::unknown);

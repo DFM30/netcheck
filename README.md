@@ -1,6 +1,6 @@
 # NetCheck RRS — Rapid Response System
 
-**0.9.0 Alpha** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
+**1.0.0** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
 
 A Windows graphical and console network monitor and local incident diagnosis tool. Previous versions are preserved in branches `rrs-v0.1.0`, `rrs-v0.2.0` and `rrs-v0.3.0`.
 
@@ -11,7 +11,9 @@ Extraia o ZIP em uma pasta gravável no computador ou pendrive. Execute netcheck
 ## Terminal retrô no Windows
 
 Abra **netcheck-gui.exe** e digite `simular` para testar a tela sem acesso à rede.
-Use Enter para executar, ↑ para recuperar o último comando e Esc para apagar a entrada.
+Alterne entre **Painel** e **Terminal** pelos botões, Ctrl+Tab ou comandos painel e terminal. Ambas as abas compartilham a sessão. Use Enter para executar, ↑ e ↓ para navegar pelos últimos 50 comandos válidos e Esc para apagar a entrada.
+
+Use monitorar para acompanhamento contínuo ou monitorar 5000 12 para 12 pings após o diagnóstico inicial. Intervalo de 1000 a 3600000 ms e quantidade de 1 a 1000000. A consulta ao Defender ou Firewall requer que o acompanhamento seja interrompido. Dados locais indisponíveis podem indicar falta de permissão ou provedor ausente. A consulta de proteção é local, sem alterar políticas. Os arquivos TXT documentam apenas a rede.
 Os botões e as teclas de função acionam as mesmas operações.
 
 | Tecla | Comando | Função |
@@ -28,6 +30,10 @@ Os botões e as teclas de função acionam as mesmas operações.
 | | `firewall` | Verificar os três perfis do Firewall |
 | | `relatorio` | Reexibir o último relatório técnico da rede |
 | | `pasta` | Mostrar a pasta de relatórios |
+| | `painel` | Voltar ao painel |
+| | `terminal` | Ampliar o terminal |
+| | `status` | Ver estado e contadores da sessão |
+| | `versao` | Mostrar versão |
 | | cls | Limpar só o histórico visível, preservando os CSVs |
 
 O campo aceita apenas os comandos internos. Não executa comandos do sistema.
