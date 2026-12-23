@@ -1,8 +1,12 @@
 # NetCheck RRS — Rapid Response System
 
-**0.8.0 Alpha** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
+**0.9.0 Alpha** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
 
 A Windows graphical and console network monitor and local incident diagnosis tool. Previous versions are preserved in branches `rrs-v0.1.0`, `rrs-v0.2.0` and `rrs-v0.3.0`.
+
+## Modo portátil no Windows x64
+
+Extraia o ZIP em uma pasta gravável no computador ou pendrive. Execute netcheck-gui.exe. Use pasta para localizar os relatórios. Os dois executáveis usam o runtime C++ estático na compilação MSVC. Feche o app antes de remover o dispositivo. Não há instalação nem início automático.
 
 ## Terminal retrô no Windows
 
@@ -23,6 +27,7 @@ Os botões e as teclas de função acionam as mesmas operações.
 | | `defender` | Consultar antivírus e assinaturas |
 | | `firewall` | Verificar os três perfis do Firewall |
 | | `relatorio` | Reexibir o último relatório técnico da rede |
+| | `pasta` | Mostrar a pasta de relatórios |
 | | cls | Limpar só o histórico visível, preservando os CSVs |
 
 O campo aceita apenas os comandos internos. Não executa comandos do sistema.
@@ -36,7 +41,7 @@ Open `netcheck-gui.exe`. The dashboard displays the latest latency, estimated ac
 - **Diagnosticar** runs all checks including traceroute; **Simular** exercises the incident and recovery flow with synthetic data only.
 - **Parar** requests a stop after the current operation completes. The interface stays responsive while diagnostic work runs on a background thread.
 - **Limpar DNS** requires an explicit confirmation. No other network configuration is changed.
-- The GUI appends reports to `netcheck-gui.csv`; demo reports are isolated in `netcheck-gui-demo.csv`. The CSV is written to the process working directory. Start it from a writable folder. The UI history is bounded and selectable/copyable.
+- The GUI appends reports to `netcheck-gui.csv`; demo reports are isolated in `netcheck-gui-demo.csv`. On Windows both executables write beside the EXE. Extract into a writable folder. The UI history is bounded and selectable/copyable.
 - The interface uses Wide Win32 APIs for UTF-8 adapter names; the terminal version requests UTF-8 output. Traceroute distinguishes an intermediate hop, no response and destination reached from actual failed probes.
 
 ## Modules

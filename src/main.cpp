@@ -1,6 +1,7 @@
 #include "network.hpp"
 #include "report.hpp"
 #include "demo.hpp"
+#include "portable.hpp"
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -30,6 +31,7 @@ static int number(const std::string& value, int min, int max) {
 
 int main(int argc, char** argv) try {
 #ifdef _WIN32
+    if(!portable_directory()) throw std::runtime_error("Executable directory unavailable");
     SetConsoleOutputCP(CP_UTF8);
 #endif
     int interval = 2000, limit = 0;
@@ -42,7 +44,7 @@ int main(int argc, char** argv) try {
         else if (arg == "--intervalo" && i + 1 < argc) interval = number(argv[++i], 1000, 3600000);
         else if (arg == "--testes" && i + 1 < argc) limit = number(argv[++i], 1, 1000000);
         else if (arg == "--ajuda" || arg == "--help") {
-            std::cout << "NetCheck RRS 0.8.0\n"
+            std::cout << "NetCheck RRS 0.9.0\n"
                       << "netcheck [--intervalo MS] [--testes N]\n"
                       << "netcheck --diagnose | --demo | --flush-dns\n";
             return 0;

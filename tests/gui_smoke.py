@@ -1,4 +1,5 @@
 import csv
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -6,7 +7,10 @@ from pathlib import Path
 
 exe = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory() as folder:
-    subprocess.run([str(exe), "--self-test"], cwd=folder, timeout=150, check=True)
+    launch = Path(folder) / "outro local"
+    launch.mkdir()
+    exe = Path(shutil.copy2(exe, Path(folder) / exe.name))
+    subprocess.run([str(exe), "--self-test"], cwd=launch if sys.platform=="win32" else folder, timeout=150, check=True)
     assert not (Path(folder) / "netcheck-gui.csv").exists()
     assert not (Path(folder) / "netcheck-rede.txt").exists()
     report=(Path(folder) / "netcheck-demo.txt").read_text(encoding="utf-8")

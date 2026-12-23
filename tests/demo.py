@@ -1,4 +1,5 @@
 import csv
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -6,8 +7,11 @@ from pathlib import Path
 
 exe = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory() as folder:
+    launch = Path(folder) / "outro local"
+    launch.mkdir()
+    exe = Path(shutil.copy2(exe, Path(folder) / exe.name))
     def run(*args):
-        return subprocess.run([str(exe), *args], cwd=folder, capture_output=True)
+        return subprocess.run([str(exe), *args], cwd=launch if sys.platform=="win32" else folder, capture_output=True)
 
     for args in [("--intervalo", "999"), ("--testes", "0"), ("--testes", "4x"),
                  ("--intervalo",), ("--demo", "--testes", "2"),

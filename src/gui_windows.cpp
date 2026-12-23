@@ -15,6 +15,7 @@
 #include "gui_model.hpp"
 #include "terminal.hpp"
 #include "local.hpp"
+#include "portable.hpp"
 #include "summary.hpp"
 #include "protection.hpp"
 
@@ -267,6 +268,7 @@ public:
         append(L" defender  /  Consultar antivírus e assinaturas");
         append(L" firewall  /  Verificar os três perfis do Firewall");
         append(L" relatorio  /  Reexibir o último relatório técnico da rede");
+        append(L" pasta  /  Mostrar a pasta de relatórios");
     }
     void execute(Command cmd) {
         if (closing) return;
@@ -275,6 +277,7 @@ public:
         if (cmd == Command::antivirus) { inspect(Mode::defender); return; }
         if (cmd == Command::firewall) { inspect(Mode::firewall); return; }
         if (cmd == Command::summary) { append(latest.empty()?L"Execute diagnosticar ou simular.":wide(latest)); return; }
+        if (cmd == Command::folder) { append(std::filesystem::current_path().wstring()); return; }
         if (cmd == Command::help) { help(); return; }
         if (cmd == Command::clear) { SetWindowTextW(log,L""); return; }
         if (cmd == Command::unknown) { append(L"Comando desconhecido. Digite ajuda."); return; }
@@ -351,7 +354,7 @@ public:
         RECT r{}; GetClientRect(window,&r); fill(dc,r,bg);
         int w=r.right,h=r.bottom,left=std::min(320,w/3);
         draw(dc,{20,7,335,46},L">_ NETCHECK RRS",title,green);
-        draw(dc,{340,9,w-20,46},L"RAPID RESPONSE SYSTEM  //  v0.8.0 ALPHA",mono,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+        draw(dc,{340,9,w-20,46},L"RAPID RESPONSE SYSTEM  //  v0.9.0 ALPHA",mono,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
         fill(dc,{20,47,w-20,48},rule);
         draw(dc,{20,49,w-20,80},(simulated?L"[ SIMULAÇÃO ]  ":L"[ IPv4 ]  ")+status,regular,simulated?amber:ink);
         const wchar_t* labels[]={L"LATÊNCIA",L"INTERFACE ATIVA*",L"GATEWAY",L"ROTA / TRACE"};
@@ -469,6 +472,10 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 }
 int WINAPI WinMain(HINSTANCE instance,HINSTANCE,LPSTR command,int show) {
+    if(!portable_directory()) {
+        MessageBoxW(nullptr,L"Pasta do executável indisponível.",L"NetCheck",MB_ICONERROR);
+        return 1;
+    }
     App app;
     app.self_test = std::string(command ? command : "") == "--self-test";
     WNDCLASSW wc{}; wc.lpfnWndProc=window_proc; wc.hInstance=instance;

@@ -18,6 +18,7 @@ int main() {
     assert(parse_command(L"defender") == Command::antivirus);
     assert(parse_command(L"firewall") == Command::firewall);
     assert(parse_command(L"relatorio") == Command::summary);
+    assert(parse_command(L"pasta") == Command::folder);
     assert(parse_command(L"?") == Command::help);
     assert(parse_command(L"cls") == Command::clear);
     assert(parse_command(L" ") == Command::unknown);
