@@ -13,6 +13,7 @@ int main() {
     assert(parse_command(L"Simular") == Command::simulate);
     assert(parse_command(L"limpar DNS") == Command::flush);
     assert(parse_command(L"inventario") == Command::hardware);
+    assert(parse_command(L"seguranca") == Command::security);
     assert(parse_command(L"?") == Command::help);
     assert(parse_command(L"cls") == Command::clear);
     assert(parse_command(L" ") == Command::unknown);

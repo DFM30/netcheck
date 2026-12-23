@@ -232,10 +232,12 @@ public:
         append(L" F4  simular         F5  limpar dns (com confirmação)");
         append(L" cls  limpa a tela   ?   ajuda       Esc apaga a entrada");
         append(L" inventario  /  Exibir CPU, memória e espaço disponível");
+        append(L" seguranca  /  Consultar Secure Boot, UAC e DEP");
     }
     void execute(Command cmd) {
         if (closing) return;
         if (cmd == Command::hardware) { append(inventory()); return; }
+        if (cmd == Command::security) { append(security_summary()); return; }
         if (cmd == Command::help) { help(); return; }
         if (cmd == Command::clear) { SetWindowTextW(log,L""); return; }
         if (cmd == Command::unknown) { append(L"Comando desconhecido. Digite ajuda."); return; }
@@ -312,7 +314,7 @@ public:
         RECT r{}; GetClientRect(window,&r); fill(dc,r,bg);
         int w=r.right,h=r.bottom,left=std::min(320,w/3);
         draw(dc,{20,7,335,46},L">_ NETCHECK RRS",title,green);
-        draw(dc,{340,9,w-20,46},L"RAPID RESPONSE SYSTEM  //  v0.5.0 ALPHA",mono,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+        draw(dc,{340,9,w-20,46},L"RAPID RESPONSE SYSTEM  //  v0.6.0 ALPHA",mono,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
         fill(dc,{20,47,w-20,48},rule);
         draw(dc,{20,49,w-20,80},(simulated?L"[ SIMULAÇÃO ]  ":L"[ IPv4 ]  ")+status,regular,simulated?amber:ink);
         const wchar_t* labels[]={L"LATÊNCIA",L"INTERFACE ATIVA*",L"GATEWAY",L"ROTA / TRACE"};
@@ -441,6 +443,7 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE,LPSTR command,int show) {
     if(!window) return 1;
     ShowWindow(window,app.self_test ? SW_HIDE : show); UpdateWindow(window);
     if(app.self_test) {
+        app.execute(parse_command(L"seguranca"));
         app.execute(parse_command(L"inventario"));
         if(inventory().find(L"RAM")==std::wstring::npos) return 1;
         SetWindowTextW(app.input,L"Simular");

@@ -24,3 +24,27 @@ inline std::wstring inventory() {
     return out.str();
 }
 }
+
+namespace rrs {
+inline std::wstring policy_value(const wchar_t* key,const wchar_t* value) {
+    DWORD data=0, size=sizeof(data);
+    if(RegGetValueW(HKEY_LOCAL_MACHINE,key,value,RRF_RT_REG_DWORD,nullptr,&data,&size)!=ERROR_SUCCESS)
+        return L"indisponível";
+    return data==1 ? L"ativado" : data==0 ? L"desativado" : L"desconhecido";
+}
+inline std::wstring security_summary() {
+    std::wstring result=L"[ SEGURANÇA LOCAL ]\r\nSecure Boot: ";
+    result+=policy_value(L"SYSTEM\\CurrentControlSet\\Control\\SecureBoot\\State",L"UEFISecureBootEnabled");
+    result+=L"\r\nUAC (política configurada): ";
+    result+=policy_value(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",L"EnableLUA");
+    result+=L"\r\nPolítica DEP: ";
+    switch(GetSystemDEPPolicy()) {
+        case AlwaysOn: result+=L"sempre ativa"; break;
+        case AlwaysOff: result+=L"desativada"; break;
+        case OptIn: result+=L"OptIn"; break;
+        case OptOut: result+=L"OptOut"; break;
+        default: result+=L"desconhecida";
+    }
+    return result;
+}
+}

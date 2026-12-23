@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 namespace rrs {
-enum class Command { monitor, stop, diagnose, simulate, flush, help, clear, hardware, unknown };
+enum class Command { monitor, stop, diagnose, simulate, flush, help, clear, hardware, security, unknown };
 inline Command parse_command(std::wstring input) {
     auto start = input.find_first_not_of(L" \t");
     if (start == std::wstring::npos) return Command::unknown;
@@ -15,6 +15,7 @@ inline Command parse_command(std::wstring input) {
     if (input == L"ajuda" || input == L"?") return Command::help;
     if (input == L"cls") return Command::clear;
     if (input == L"inventario") return Command::hardware;
+    if (input == L"seguranca") return Command::security;
     return Command::unknown;
 }
 }
