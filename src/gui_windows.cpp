@@ -15,6 +15,7 @@
 #include "gui_model.hpp"
 #include "terminal.hpp"
 #include "local.hpp"
+#include "protection.hpp"
 
 using namespace rrs;
 using namespace std::chrono;
@@ -25,14 +26,15 @@ constexpr COLORREF bg=RGB(5,14,13), panel=RGB(11,29,25), rule=RGB(47,108,84);
 constexpr COLORREF green=RGB(90,255,158), ink=RGB(212,250,225), muted=RGB(145,193,171);
 constexpr COLORREF red=RGB(255,125,112), amber=RGB(255,204,104);
 constexpr Command actions[]={Command::monitor,Command::stop,Command::diagnose,Command::simulate,Command::flush};
-enum class Mode { monitor, diagnosis, demo, flush };
-enum class Kind { ping, diagnosis, line, done };
+enum class Mode { monitor, diagnosis, demo, flush, defender, firewall };
+enum class Kind { ping, diagnosis, line, protection, done };
 struct Event {
     Kind kind;
     Check check{};
     Diagnosis diagnosis{};
     bool active = false;
     std::string text;
+    std::wstring local;
 };
 
 std::wstring wide(const std::string& s) {
@@ -104,6 +106,22 @@ public:
     void diagnosis(Report& report, Diagnosis d) {
         report.diagnosis(d);
         Event e{Kind::diagnosis}; e.diagnosis = std::move(d); send(std::move(e));
+    }
+    void inspect(Mode mode) {
+        if(running) { append(L"Use parar antes de consultar a proteção."); return; }
+        status=L"Consultando proteção local";
+        running=true; stop=false; controls();
+        try {
+            worker=std::thread([this,mode] {
+                try {
+                    auto data=mode==Mode::defender?av_status():fw_status();
+                    Event e{Kind::protection};
+                    e.local=std::move(data);
+                    send(std::move(e));
+                } catch(...) { line("Consulta indisponível."); }
+                send(Event{Kind::done});
+            });
+        } catch(...) { running=false; status=L"Falha ao iniciar consulta"; controls(); }
     }
     void run(Mode mode) {
         bool failed = false;
@@ -217,6 +235,7 @@ public:
             } else if (e.kind == Kind::diagnosis) {
                 show_diagnosis(e.diagnosis); model.update(std::move(e.diagnosis));
             } else if (e.kind == Kind::line) append(wide(e.text));
+            else if(e.kind==Kind::protection) append(e.local);
             else {
                 if (worker.joinable()) worker.join();
                 running = false; status = closing ? L"Encerrando" : stop ? L"Interrompido" : e.text == "ERROR" ? L"Operação falhou" : L"Concluído";
@@ -233,11 +252,15 @@ public:
         append(L" cls  limpa a tela   ?   ajuda       Esc apaga a entrada");
         append(L" inventario  /  Exibir CPU, memória e espaço disponível");
         append(L" seguranca  /  Consultar Secure Boot, UAC e DEP");
+        append(L" defender  /  Consultar antivírus e assinaturas");
+        append(L" firewall  /  Verificar os três perfis do Firewall");
     }
     void execute(Command cmd) {
         if (closing) return;
         if (cmd == Command::hardware) { append(inventory()); return; }
         if (cmd == Command::security) { append(security_summary()); return; }
+        if (cmd == Command::antivirus) { inspect(Mode::defender); return; }
+        if (cmd == Command::firewall) { inspect(Mode::firewall); return; }
         if (cmd == Command::help) { help(); return; }
         if (cmd == Command::clear) { SetWindowTextW(log,L""); return; }
         if (cmd == Command::unknown) { append(L"Comando desconhecido. Digite ajuda."); return; }
@@ -314,7 +337,7 @@ public:
         RECT r{}; GetClientRect(window,&r); fill(dc,r,bg);
         int w=r.right,h=r.bottom,left=std::min(320,w/3);
         draw(dc,{20,7,335,46},L">_ NETCHECK RRS",title,green);
-        draw(dc,{340,9,w-20,46},L"RAPID RESPONSE SYSTEM  //  v0.6.0 ALPHA",mono,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+        draw(dc,{340,9,w-20,46},L"RAPID RESPONSE SYSTEM  //  v0.7.0 ALPHA",mono,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
         fill(dc,{20,47,w-20,48},rule);
         draw(dc,{20,49,w-20,80},(simulated?L"[ SIMULAÇÃO ]  ":L"[ IPv4 ]  ")+status,regular,simulated?amber:ink);
         const wchar_t* labels[]={L"LATÊNCIA",L"INTERFACE ATIVA*",L"GATEWAY",L"ROTA / TRACE"};
@@ -443,6 +466,7 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE,LPSTR command,int show) {
     if(!window) return 1;
     ShowWindow(window,app.self_test ? SW_HIDE : show); UpdateWindow(window);
     if(app.self_test) {
+        if(fw_status().empty() || av_status().empty()) return 1;
         app.execute(parse_command(L"seguranca"));
         app.execute(parse_command(L"inventario"));
         if(inventory().find(L"RAM")==std::wstring::npos) return 1;

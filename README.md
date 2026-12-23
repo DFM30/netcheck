@@ -1,6 +1,6 @@
 # NetCheck RRS — Rapid Response System
 
-**0.6.0 Alpha** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
+**0.7.0 Alpha** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
 
 A Windows graphical and console network monitor and local incident diagnosis tool. Previous versions are preserved in branches `rrs-v0.1.0`, `rrs-v0.2.0` and `rrs-v0.3.0`.
 
@@ -20,6 +20,8 @@ Os botões e as teclas de função acionam as mesmas operações.
 | | ajuda ou ? | Mostrar os comandos |
 | | `inventario` | Exibir CPU, memória e espaço disponível |
 | | `seguranca` | Consultar Secure Boot, UAC e DEP |
+| | `defender` | Consultar antivírus e assinaturas |
+| | `firewall` | Verificar os três perfis do Firewall |
 | | cls | Limpar só o histórico visível, preservando os CSVs |
 
 O campo aceita apenas os comandos internos. Não executa comandos do sistema.
@@ -55,7 +57,7 @@ Open the MSYS2 UCRT64 terminal with G++ installed, navigate to the project direc
 
 ```bash
 g++ -std=c++17 -O2 -Wall -Wextra src/main.cpp src/network_windows.cpp -o netcheck.exe -liphlpapi -lws2_32
-g++ -std=c++17 -O2 -Wall -Wextra src/gui_windows.cpp src/network_windows.cpp -o netcheck-gui.exe -mwindows -liphlpapi -lws2_32 -luser32 -lgdi32 -ladvapi32
+g++ -std=c++17 -O2 -Wall -Wextra src/gui_windows.cpp src/network_windows.cpp -o netcheck-gui.exe -mwindows -liphlpapi -lws2_32 -luser32 -lgdi32 -ladvapi32 -lole32 -loleaut32 -lwbemuuid -luuid
 ./netcheck-gui.exe
 ./netcheck.exe --demo
 ./netcheck.exe --diagnose
