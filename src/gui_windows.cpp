@@ -31,7 +31,7 @@ constexpr COLORREF red=RGB(255,125,112), amber=RGB(255,204,104);
 constexpr Command actions[]={Command::monitor,Command::stop,Command::diagnose,Command::simulate,Command::flush,
     Command::hardware,Command::security,Command::antivirus,Command::firewall,Command::summary,Command::folder};
 static_assert(sizeof(actions)/sizeof(actions[0])==TOOL_COUNT);
-constexpr const wchar_t* labels[]={L"F1 Monitorar",L"F2 Parar",L"F3 Diagnosticar",L"F4 Simular",L"F5 Limpar DNS",
+constexpr const wchar_t* tool_labels[]={L"F1 Monitorar",L"F2 Parar",L"F3 Diagnosticar",L"F4 Simular",L"F5 Limpar DNS",
     L"Inventário",L"Segurança",L"Defender",L"Firewall",L"Relatório",L"Pasta"};
 enum class Mode { monitor, diagnosis, demo, flush, defender, firewall };
 enum class Kind { ping, diagnosis, line, protection, done };
@@ -489,7 +489,7 @@ public:
         caption_font=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Consolas");
         mono=CreateFontW(-15,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Consolas");
         for(int i=0;i<TOOL_COUNT;++i) {
-            buttons[i]=CreateWindowW(L"BUTTON",labels[i],WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
+            buttons[i]=CreateWindowW(L"BUTTON",tool_labels[i],WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
                 0,0,0,0,hwnd,reinterpret_cast<HMENU>(static_cast<INT_PTR>(START+i)),nullptr,nullptr);
             if(!buttons[i]) return false;
             SendMessageW(buttons[i],WM_SETFONT,reinterpret_cast<WPARAM>(regular),TRUE);
@@ -529,11 +529,19 @@ public:
     bool switch_test() {
         auto before=log_text();
         auto samples=model.samples;
+        click(PANEL_PAGE);
+        if(terminal_page || !visible(buttons[0])) return false;
+        RECT compact{}, expanded{}, restored{};
+        GetWindowRect(log,&compact);
         click(TERMINAL_PAGE);
-        if(!terminal_page || visible(buttons[0])) return false;
+        GetWindowRect(log,&expanded);
+        if(!terminal_page || visible(buttons[0]) ||
+           expanded.right-expanded.left<=compact.right-compact.left ||
+           expanded.bottom-expanded.top<=compact.bottom-compact.top) return false;
         submit(L"dashboard");
+        GetWindowRect(log,&restored);
         return !terminal_page && visible(buttons[0]) && model.samples==samples &&
-            log_text().find(before)==0;
+            EqualRect(&compact,&restored) && log_text().find(before)==0;
     }
     bool start_test() {
         if(!switch_test()) return false;
@@ -590,6 +598,7 @@ public:
                 submit(L"monitor 1000 2");
                 if(!running || active_mode!=Mode::monitor || !switch_test()) { fail(); return; }
                 submit(L"simulate"); // busy: must preserve the running monitor
+                { MSG f4{}; f4.message=WM_KEYDOWN; f4.wParam=VK_F4; key(f4); }
                 if(active_mode!=Mode::monitor || IsWindowEnabled(buttons[0]) || !IsWindowEnabled(buttons[1])) fail();
                 return;
             case 3:
@@ -616,7 +625,8 @@ public:
                 submit(L"monitorar 1000 5");
                 if(!running || active_mode!=Mode::monitor) { fail(); return; }
                 submit(L"stop"); // English stop for Portuguese start
-                if(!stop || IsWindowEnabled(buttons[1])) fail();
+                if(!stop || IsWindowEnabled(buttons[1])) { fail(); return; }
+                { MSG f2{}; f2.message=WM_KEYDOWN; f2.wParam=VK_F2; key(f2); }
                 return;
             case 7:
                 if(status!=L"Interrompido" || running || !IsWindowEnabled(buttons[0])) { fail(); return; }
