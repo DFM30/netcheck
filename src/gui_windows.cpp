@@ -264,7 +264,7 @@ public:
         if (msg.wParam==VK_ESCAPE) { SetWindowTextW(input,L""); return true; }
         if (msg.wParam==VK_UP) {
             SetWindowTextW(input,previous.c_str());
-            SendMessageW(input,EM_SETSEL,-1,0);
+            SendMessageW(input,EM_SETSEL,static_cast<WPARAM>(previous.size()),static_cast<LPARAM>(previous.size()));
             return true;
         }
         if (msg.wParam!=VK_RETURN) return false;
@@ -437,7 +437,11 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE,LPSTR command,int show) {
                                CW_USEDEFAULT,CW_USEDEFAULT,1020,700,nullptr,nullptr,instance,&app);
     if(!window) return 1;
     ShowWindow(window,app.self_test ? SW_HIDE : show); UpdateWindow(window);
-    if(app.self_test) { app.execute(parse_command(L"simular")); if(!app.running) return 1; }
+    if(app.self_test) {
+        SetWindowTextW(app.input,L"Simular");
+        MSG enter{}; enter.hwnd=app.input; enter.message=WM_KEYDOWN; enter.wParam=VK_RETURN;
+        if(!app.key(enter) || !app.running || !app.simulated || GetWindowTextLengthW(app.input)) return 1;
+    }
     if(!app.self_test) SetFocus(app.input);
     MSG msg{};
     BOOL result;
