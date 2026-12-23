@@ -15,6 +15,7 @@
 #include "gui_model.hpp"
 #include "terminal.hpp"
 #include "local.hpp"
+#include "summary.hpp"
 #include "protection.hpp"
 
 using namespace rrs;
@@ -186,6 +187,7 @@ public:
     }
     void begin(Mode mode) {
         if (running || closing) return;
+        latest.clear();
         model = Dashboard{};
         simulated = mode == Mode::demo;
         status = mode == Mode::demo ? L"Simulação em execução" :
@@ -207,6 +209,16 @@ public:
         SendMessageW(log, EM_SETSEL, length, length);
         SendMessageW(log, EM_REPLACESEL, FALSE, reinterpret_cast<LPARAM>(text.c_str()));
         SendMessageW(log, EM_SCROLLCARET, 0, 0);
+    }
+    std::string latest;
+    void save_summary(const Diagnosis& d) {
+        latest=technical_report(d,simulated,timestamp());
+        const char* path=simulated?"netcheck-demo.txt":"netcheck-rede.txt";
+        std::ofstream file(path,std::ios::app);
+        file<<latest;
+        file.close();
+        if(!file) append(L"Falha ao gravar relatório em "+wide(path));
+        else append(L"Relatório anexado a "+wide(path));
     }
     void show_diagnosis(const Diagnosis& d) {
         append(L"--- DIAGNÓSTICO ---");
@@ -233,7 +245,7 @@ public:
                     (e.text.empty() ? L"" : L" | " + wide(e.text)));
                 model.update(std::move(e.check), e.active);
             } else if (e.kind == Kind::diagnosis) {
-                show_diagnosis(e.diagnosis); model.update(std::move(e.diagnosis));
+                show_diagnosis(e.diagnosis); save_summary(e.diagnosis); model.update(std::move(e.diagnosis));
             } else if (e.kind == Kind::line) append(wide(e.text));
             else if(e.kind==Kind::protection) append(e.local);
             else {
@@ -254,6 +266,7 @@ public:
         append(L" seguranca  /  Consultar Secure Boot, UAC e DEP");
         append(L" defender  /  Consultar antivírus e assinaturas");
         append(L" firewall  /  Verificar os três perfis do Firewall");
+        append(L" relatorio  /  Reexibir o último relatório técnico da rede");
     }
     void execute(Command cmd) {
         if (closing) return;
@@ -261,6 +274,7 @@ public:
         if (cmd == Command::security) { append(security_summary()); return; }
         if (cmd == Command::antivirus) { inspect(Mode::defender); return; }
         if (cmd == Command::firewall) { inspect(Mode::firewall); return; }
+        if (cmd == Command::summary) { append(latest.empty()?L"Execute diagnosticar ou simular.":wide(latest)); return; }
         if (cmd == Command::help) { help(); return; }
         if (cmd == Command::clear) { SetWindowTextW(log,L""); return; }
         if (cmd == Command::unknown) { append(L"Comando desconhecido. Digite ajuda."); return; }
@@ -337,7 +351,7 @@ public:
         RECT r{}; GetClientRect(window,&r); fill(dc,r,bg);
         int w=r.right,h=r.bottom,left=std::min(320,w/3);
         draw(dc,{20,7,335,46},L">_ NETCHECK RRS",title,green);
-        draw(dc,{340,9,w-20,46},L"RAPID RESPONSE SYSTEM  //  v0.7.0 ALPHA",mono,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+        draw(dc,{340,9,w-20,46},L"RAPID RESPONSE SYSTEM  //  v0.8.0 ALPHA",mono,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
         fill(dc,{20,47,w-20,48},rule);
         draw(dc,{20,49,w-20,80},(simulated?L"[ SIMULAÇÃO ]  ":L"[ IPv4 ]  ")+status,regular,simulated?amber:ink);
         const wchar_t* labels[]={L"LATÊNCIA",L"INTERFACE ATIVA*",L"GATEWAY",L"ROTA / TRACE"};

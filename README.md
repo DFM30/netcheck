@@ -1,6 +1,6 @@
 # NetCheck RRS — Rapid Response System
 
-**0.7.0 Alpha** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
+**0.8.0 Alpha** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
 
 A Windows graphical and console network monitor and local incident diagnosis tool. Previous versions are preserved in branches `rrs-v0.1.0`, `rrs-v0.2.0` and `rrs-v0.3.0`.
 
@@ -22,6 +22,7 @@ Os botões e as teclas de função acionam as mesmas operações.
 | | `seguranca` | Consultar Secure Boot, UAC e DEP |
 | | `defender` | Consultar antivírus e assinaturas |
 | | `firewall` | Verificar os três perfis do Firewall |
+| | `relatorio` | Reexibir o último relatório técnico da rede |
 | | cls | Limpar só o histórico visível, preservando os CSVs |
 
 O campo aceita apenas os comandos internos. Não executa comandos do sistema.
@@ -84,6 +85,8 @@ The MSVC script builds both executables in `build\`, and runs unit, console simu
 The monitor uses one thread: full diagnostics pause the ping loop, and DNS resolution uses the operating system's timeout. The interval is a target, not a hard real-time guarantee. Ctrl+C stops further measurements after any in-progress operation returns.
 
 ## Reports
+
+A interface acrescenta cada diagnóstico completo em netcheck-rede.txt ou netcheck-demo.txt, com horário UTC, interfaces, testes, saltos e orientação. O comando relatorio só reexibe o último resultado. Os arquivos crescem durante o monitoramento. Verifique o espaço livre e remova dados de rede antes de compartilhar.
 
 Live and demo logs are separate (`netcheck-rrs.csv` and `netcheck-rrs-demo.csv`) so the earlier CSV schema is preserved. Times are UTC, RTT values are milliseconds, and empty RTT means no measured reply. Reports may contain local IPs, gateway addresses and adapter names; they remain local unless the operator shares them.
 

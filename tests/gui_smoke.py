@@ -8,6 +8,9 @@ exe = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory() as folder:
     subprocess.run([str(exe), "--self-test"], cwd=folder, timeout=150, check=True)
     assert not (Path(folder) / "netcheck-gui.csv").exists()
+    assert not (Path(folder) / "netcheck-rede.txt").exists()
+    report=(Path(folder) / "netcheck-demo.txt").read_text(encoding="utf-8")
+    assert report.count("SIMULACAO") == 2 and "CHECKS_OK" in report and "Salto 2" in report
     with (Path(folder) / "netcheck-gui-demo.csv").open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
     assert [r["event"] for r in rows if r["module"] == "ping"] == [

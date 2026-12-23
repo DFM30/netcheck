@@ -1,4 +1,5 @@
 #include "../src/terminal.hpp"
+#include "../src/summary.hpp"
 #include "../src/diagnostic.hpp"
 #include "../src/report.hpp"
 #include "../src/gui_model.hpp"
@@ -16,6 +17,7 @@ int main() {
     assert(parse_command(L"seguranca") == Command::security);
     assert(parse_command(L"defender") == Command::antivirus);
     assert(parse_command(L"firewall") == Command::firewall);
+    assert(parse_command(L"relatorio") == Command::summary);
     assert(parse_command(L"?") == Command::help);
     assert(parse_command(L"cls") == Command::clear);
     assert(parse_command(L" ") == Command::unknown);
@@ -59,6 +61,8 @@ int main() {
     dashboard.update(Check{State::fail, "timeout"}, true);
     assert(dashboard.latency() == "--" && dashboard.alert);
     auto demo = demo_diagnosis();
+    assert(technical_report(demo,true,"UTC").find("SIMULACAO")!=std::string::npos);
+    assert(technical_report(demo,false,"UTC").find("REDE REAL")!=std::string::npos);
     dashboard.update(demo);
     assert(dashboard.adapter() == "Demo adapter");
     assert(dashboard.gateway_latency() == "2 ms");
