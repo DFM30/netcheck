@@ -38,11 +38,11 @@ inline std::wstring security_summary() {
     result+=L"\r\nUAC (política configurada): ";
     result+=policy_value(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",L"EnableLUA");
     result+=L"\r\nPolítica DEP: ";
-    switch(GetSystemDEPPolicy()) {
-        case AlwaysOn: result+=L"sempre ativa"; break;
-        case AlwaysOff: result+=L"desativada"; break;
-        case OptIn: result+=L"OptIn"; break;
-        case OptOut: result+=L"OptOut"; break;
+    switch(static_cast<unsigned>(GetSystemDEPPolicy())) {
+        case 1: result+=L"sempre ativa"; break;
+        case 0: result+=L"desativada"; break;
+        case 2: result+=L"OptIn"; break;
+        case 3: result+=L"OptOut"; break;
         default: result+=L"desconhecida";
     }
     return result;
