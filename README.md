@@ -1,8 +1,8 @@
 # NetCheck RRS — Rapid Response System
 
-**1.0.0** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
+**1.0.1** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
 
-A Windows graphical and console network monitor and local incident diagnosis tool. Previous versions are preserved in branches `rrs-v0.1.0`, `rrs-v0.2.0` and `rrs-v0.3.0`.
+A Windows graphical and console network monitor and local incident diagnosis tool. Previous versions are preserved in branches `rrs-v0.1.0`, `rrs-v0.2.0` and `rrs-v0.3.0` até `rrs-v1.0.0`.
 
 ## Modo portátil no Windows x64
 
@@ -11,30 +11,37 @@ Extraia o ZIP em uma pasta gravável no computador ou pendrive. Execute netcheck
 ## Terminal retrô no Windows
 
 Abra **netcheck-gui.exe** e digite `simular` para testar a tela sem acesso à rede.
-Alterne entre **Painel** e **Terminal** pelos botões, Ctrl+Tab ou comandos painel e terminal. Ambas as abas compartilham a sessão. Use Enter para executar, ↑ e ↓ para navegar pelos últimos 50 comandos válidos e Esc para apagar a entrada.
+Alterne entre **Painel** e **Terminal** pelos botões, Ctrl+Tab ou comandos painel/dashboard e terminal. Ambas as abas compartilham a sessão. Use Enter para executar, ↑ e ↓ para navegar pelos últimos 50 comandos válidos e Esc para apagar a entrada.
 
 Use monitorar para acompanhamento contínuo ou monitorar 5000 12 para 12 pings após o diagnóstico inicial. Intervalo de 1000 a 3600000 ms e quantidade de 1 a 1000000. A consulta ao Defender ou Firewall requer que o acompanhamento seja interrompido. Dados locais indisponíveis podem indicar falta de permissão ou provedor ausente. A consulta de proteção é local, sem alterar políticas. Os arquivos TXT documentam apenas a rede.
 Os botões e as teclas de função acionam as mesmas operações.
 
-| Tecla | Comando | Função |
-|---|---|---|
-| F1 | monitorar | Acompanhar a conexão |
-| F2 | parar | Interromper após a operação atual |
-| F3 | diagnosticar | Verificar a rede e traçar a rota |
-| F4 | simular | Reproduzir falha e recuperação com dados fictícios |
-| F5 | limpar dns | Solicitar confirmação antes de limpar o cache DNS do Windows |
-| | ajuda ou ? | Mostrar os comandos |
-| | `inventario` | Exibir CPU, memória e espaço disponível |
-| | `seguranca` | Consultar Secure Boot, UAC e DEP |
-| | `defender` | Consultar antivírus e assinaturas |
-| | `firewall` | Verificar os três perfis do Firewall |
-| | `relatorio` | Reexibir o último relatório técnico da rede |
-| | `pasta` | Mostrar a pasta de relatórios |
-| | `painel` | Voltar ao painel |
-| | `terminal` | Ampliar o terminal |
-| | `status` | Ver estado e contadores da sessão |
-| | `versao` | Mostrar versão |
-| | cls | Limpar só o histórico visível, preservando os CSVs |
+| Tecla | Português | English | Função |
+|---|---|---|---|
+| F1 | monitorar | monitor | Acompanhar conexão |
+| | monitorar 5000 12 | monitor 5000 12 | Medições limitadas |
+| F2 | parar | stop | Interromper operação |
+| F3 | diagnosticar | diagnose | Diagnóstico e rota |
+| F4 | simular | simulate | Simular incidente e recuperação |
+| F5 | limpar dns | flush dns | Limpar cache mediante confirmação |
+| | inventario | inventory | CPU, RAM e espaço |
+| | seguranca | security | Secure Boot, UAC e DEP |
+| | defender | defender | Consultar Defender |
+| | firewall | firewall | Consultar perfis |
+| | relatorio | report | Último diagnóstico |
+| | pasta | folder | Pasta dos relatórios |
+| | painel | dashboard | Painel de diagnóstico |
+| | terminal | terminal | Terminal integrado |
+| | estado | status | Estado e contadores |
+| | versao | version | Versão |
+| | limpar tela | clear | Limpar apenas o histórico visível |
+| | ajuda | help | Lista bilíngue de comandos |
+
+O interpretador aceita maiúsculas, acentos dos comandos e espaços repetidos. Os aliases cls, ? e flush-dns continuam disponíveis. Todos os botões operacionais, incluindo inventário, segurança, Defender, Firewall, relatório e pasta, usam o mesmo despachante do terminal; as duas telas compartilham uma sessão e um único histórico.
+
+O console externo também aceita --diagnosticar/--diagnose, --simular/--simulate (ou --demo), --limpar-dns/--flush-dns, --intervalo/--interval, --testes/--tests, --versao/--version e --ajuda/--help.
+
+O teste integrado oculto do Windows verifica navegação, preservação do histórico, comandos bilíngues, controles, consultas de proteção, monitoramento e cancelamento. Diagnóstico, ping e limpeza DNS utilizam dados de teste nesse modo. O teste não modifica a rede e não grava os relatórios de rede real.
 
 O campo aceita apenas os comandos internos. Não executa comandos do sistema.
 A tela mantém um histórico limitado entre operações. Os dados simulados ficam em CSV separado.

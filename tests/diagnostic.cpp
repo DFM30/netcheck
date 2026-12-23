@@ -32,6 +32,24 @@ int main() {
     assert(parse_command(L"cls") == Command::clear);
     assert(parse_command(L" ") == Command::unknown);
     assert(parse_command(L"simular && limpar dns") == Command::unknown);
+    for (auto entry:commands) {
+        assert(parse_command(entry.pt)==entry.command);
+        assert(parse_command(entry.en)==entry.command);
+    }
+    assert(parse_command(L"  INVENTÁRIO ")==Command::hardware);
+    assert(parse_command(L"SEGURANÇA")==Command::security);
+    assert(parse_command(L"RELATÓRIO")==Command::summary);
+    assert(parse_command(L"VERSÃO")==Command::version);
+    assert(parse_command(L"   FLUSH   DNS   ")==Command::flush);
+    assert(parse_command(L"monitor 1000 1000000",&args)==Command::monitor);
+    assert(args.interval==1000 && args.limit==1000000);
+    assert(parse_command(L"MONITOR\t3600000  1",&args)==Command::monitor);
+    assert(args.interval==3600000 && args.limit==1);
+    for(auto invalid:{L"monitor 0 12",L"monitor 5000 1000001",L"monitor 3600001 2",L"monitor 5000 4294967296",
+        L"monitor 5000",L"simulate && flush dns",L"flush dns; stop",L"monitor 1000\n2",L"monitor 1000 1 help"}) {
+        assert(parse_command(invalid,&args)==Command::unknown);
+        assert(args.interval==2000 && args.limit==0);
+    }
     Monitor m;
     assert(m.update(State::fail).empty());
     assert(m.update(State::error) == "CHECK_ERROR");

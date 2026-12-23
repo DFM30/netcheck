@@ -15,10 +15,12 @@ with tempfile.TemporaryDirectory() as folder:
 
     for args in [("--intervalo", "999"), ("--testes", "0"), ("--testes", "4x"),
                  ("--intervalo",), ("--demo", "--testes", "2"),
-                 ("--diagnose", "--flush-dns")]:
+                 ("--diagnose", "--flush-dns"), ("--diagnosticar", "--limpar-dns"), ("--interval", "999"), ("--tests", "0")]:
         assert run(*args).returncode == 1
-    for _ in range(2):
-        run("--demo").check_returncode()
+    for alias in ("--help","--ajuda","--version","--versao"):
+        assert b"1.0.1" in run(alias).stdout
+    for alias in ("--simular","--simulate"):
+        run(alias).check_returncode()
     assert not (Path(folder) / "netcheck-rrs.csv").exists()
     with (Path(folder) / "netcheck-rrs-demo.csv").open(newline="") as f:
         rows = list(csv.DictReader(f))

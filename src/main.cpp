@@ -38,15 +38,16 @@ int main(int argc, char** argv) try {
     bool demo = false, diagnose = false, flush = false;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
-        if (arg == "--demo") demo = true;
-        else if (arg == "--diagnose") diagnose = true;
-        else if (arg == "--flush-dns") flush = true;
-        else if (arg == "--intervalo" && i + 1 < argc) interval = number(argv[++i], 1000, 3600000);
-        else if (arg == "--testes" && i + 1 < argc) limit = number(argv[++i], 1, 1000000);
+        if ((arg == "--demo" || arg == "--simular" || arg == "--simulate")) demo = true;
+        else if ((arg == "--diagnose" || arg == "--diagnosticar")) diagnose = true;
+        else if ((arg == "--flush-dns" || arg == "--limpar-dns")) flush = true;
+        else if ((arg == "--intervalo" || arg == "--interval") && i + 1 < argc) interval = number(argv[++i], 1000, 3600000);
+        else if ((arg == "--testes" || arg == "--tests") && i + 1 < argc) limit = number(argv[++i], 1, 1000000);
+        else if (arg == "--versao" || arg == "--version") { std::cout << "NetCheck RRS 1.0.1\n"; return 0; }
         else if (arg == "--ajuda" || arg == "--help") {
-            std::cout << "NetCheck RRS 1.0.0\n"
-                      << "netcheck [--intervalo MS] [--testes N]\n"
-                      << "netcheck --diagnose | --demo | --flush-dns\n";
+            std::cout << "NetCheck RRS 1.0.1\n"
+                      << "netcheck [--intervalo/--interval MS] [--testes/--tests N]\n"
+                      << "netcheck --diagnosticar/--diagnose | --simular/--simulate | --limpar-dns/--flush-dns\n";
             return 0;
         } else throw std::invalid_argument("Invalid or incomplete argument: " + arg);
     }
