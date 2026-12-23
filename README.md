@@ -1,8 +1,27 @@
 # NetCheck RRS — Rapid Response System
 
-**0.3.0 Alpha** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
+**0.4.0 Alpha** • C++17 • Windows 10/11 IPv4 • Davi Freire Machado
 
-A Windows graphical and console network monitor and local incident diagnosis tool. Previous versions are preserved in branches `rrs-v0.1.0` and `rrs-v0.2.0`.
+A Windows graphical and console network monitor and local incident diagnosis tool. Previous versions are preserved in branches `rrs-v0.1.0`, `rrs-v0.2.0` and `rrs-v0.3.0`.
+
+## Terminal retrô no Windows
+
+Abra **netcheck-gui.exe** e digite `simular` para testar a tela sem acesso à rede.
+Use Enter para executar, ↑ para recuperar o último comando e Esc para apagar a entrada.
+Os botões e as teclas de função acionam as mesmas operações.
+
+| Tecla | Comando | Função |
+|---|---|---|
+| F1 | monitorar | Acompanhar a conexão |
+| F2 | parar | Interromper após a operação atual |
+| F3 | diagnosticar | Verificar a rede e traçar a rota |
+| F4 | simular | Reproduzir falha e recuperação com dados fictícios |
+| F5 | limpar dns | Solicitar confirmação antes de limpar o cache DNS do Windows |
+| | ajuda ou ? | Mostrar os comandos |
+| | cls | Limpar só o histórico visível, preservando os CSVs |
+
+O campo aceita apenas os comandos internos. Não executa comandos do sistema.
+A tela mantém um histórico limitado entre operações. Os dados simulados ficam em CSV separado.
 
 ## Graphical interface
 
@@ -98,3 +117,4 @@ python3 tests/demo.py ./netcheck
 ```
 
 The previous version passed a real one-shot connectivity test on Windows. Continuous incidents, DNS recovery and graphical appearance still require field validation. Offline tests never flush DNS or modify the network.
+

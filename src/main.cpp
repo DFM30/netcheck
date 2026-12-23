@@ -42,7 +42,7 @@ int main(int argc, char** argv) try {
         else if (arg == "--intervalo" && i + 1 < argc) interval = number(argv[++i], 1000, 3600000);
         else if (arg == "--testes" && i + 1 < argc) limit = number(argv[++i], 1, 1000000);
         else if (arg == "--ajuda" || arg == "--help") {
-            std::cout << "NetCheck RRS 0.3.0\n"
+            std::cout << "NetCheck RRS 0.4.0\n"
                       << "netcheck [--intervalo MS] [--testes N]\n"
                       << "netcheck --diagnose | --demo | --flush-dns\n";
             return 0;
@@ -105,3 +105,4 @@ int main(int argc, char** argv) try {
     std::cerr << "NetCheck: " << e.what() << std::endl;
     return 1;
 }
+

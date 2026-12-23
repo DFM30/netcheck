@@ -13,14 +13,17 @@
 #include "report.hpp"
 #include "demo.hpp"
 #include "gui_model.hpp"
+#include "terminal.hpp"
 
 using namespace rrs;
 using namespace std::chrono;
 namespace {
 constexpr UINT WM_EVENT = WM_APP + 1;
 constexpr int START = 101, STOP = 102, DIAG = 103, DEMO = 104, DNS = 105;
-constexpr COLORREF bg = RGB(241,245,249), ink = RGB(15,23,42), muted = RGB(71,85,105);
-constexpr COLORREF green = RGB(21,128,61), red = RGB(185,28,28), blue = RGB(29,78,216);
+constexpr COLORREF bg=RGB(5,14,13), panel=RGB(11,29,25), rule=RGB(47,108,84);
+constexpr COLORREF green=RGB(90,255,158), ink=RGB(212,250,225), muted=RGB(145,193,171);
+constexpr COLORREF red=RGB(255,125,112), amber=RGB(255,204,104);
+constexpr Command actions[]={Command::monitor,Command::stop,Command::diagnose,Command::simulate,Command::flush};
 enum class Mode { monitor, diagnosis, demo, flush };
 enum class Kind { ping, diagnosis, line, done };
 struct Event {
@@ -72,7 +75,9 @@ void draw(HDC dc, RECT r, const std::wstring& text, HFONT font, COLORREF color,
 
 class App {
 public:
-    HWND window{}, log{}, buttons[5]{};
+    HBRUSH brush=CreateSolidBrush(panel);
+    std::wstring previous;
+    HWND window{}, input{}, log{}, buttons[5]{};
     HFONT regular{}, title{}, metric{}, caption_font{}, mono{};
     Dashboard model;
     std::wstring status = L"Aguardando diagnóstico";
@@ -167,7 +172,7 @@ public:
         status = mode == Mode::demo ? L"Simulação em execução" :
                  mode == Mode::monitor ? L"Monitorando a rede" :
                  mode == Mode::flush ? L"Limpando cache DNS" : L"Executando diagnóstico";
-        SetWindowTextW(log, L"");
+        append(L"--- " + status + L" ---");
         stop = false; running = true; controls();
         try { worker = std::thread([this,mode] { run(mode); }); }
         catch (const std::exception& e) { running = false; append(L"ERRO: " + wide(e.what())); status = L"Falha ao iniciar"; controls(); }
@@ -220,78 +225,160 @@ public:
         }
         InvalidateRect(window, nullptr, FALSE);
     }
+    void help() {
+        append(L"NETCHECK  /  Console local pronto. Digite um comando e pressione Enter.");
+        append(L" F1  monitorar       F2  parar       F3  diagnosticar");
+        append(L" F4  simular         F5  limpar dns (com confirmação)");
+        append(L" cls  limpa a tela   ?   ajuda       Esc apaga a entrada");
+    }
+    void execute(Command cmd) {
+        if (closing) return;
+        if (cmd == Command::help) { help(); return; }
+        if (cmd == Command::clear) { SetWindowTextW(log,L""); return; }
+        if (cmd == Command::unknown) { append(L"Comando desconhecido. Digite ajuda."); return; }
+        if (cmd == Command::stop) {
+            if (!running) { append(L"Nenhuma operação em curso."); return; }
+            stop=true; status=L"Parando após a operação em curso"; controls(); return;
+        }
+        if (running) { append(L"Operação em curso. Use parar ou aguarde."); return; }
+        switch(cmd) {
+            case Command::monitor: begin(Mode::monitor); break;
+            case Command::diagnose: begin(Mode::diagnosis); break;
+            case Command::simulate: begin(Mode::demo); break;
+            case Command::flush:
+                if (MessageBoxW(window,L"Limpar o cache DNS do Windows? Pode exigir permissão administrativa.",
+                                L"Confirmar recuperação",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)
+                    begin(Mode::flush);
+                else append(L"Limpeza cancelada.");
+                break;
+            default: break;
+        }
+    }
+    bool key(const MSG& msg) {
+        if (msg.message!=WM_KEYDOWN) return false;
+        if (msg.wParam>=VK_F1 && msg.wParam<=VK_F5) {
+            if (!(msg.lParam & (1L<<30))) execute(actions[msg.wParam-VK_F1]);
+            return true;
+        }
+        if (msg.hwnd!=input) return false;
+        if (msg.wParam==VK_ESCAPE) { SetWindowTextW(input,L""); return true; }
+        if (msg.wParam==VK_UP) {
+            SetWindowTextW(input,previous.c_str());
+            SendMessageW(input,EM_SETSEL,-1,0);
+            return true;
+        }
+        if (msg.wParam!=VK_RETURN) return false;
+        wchar_t buf[81]{};
+        if (GetWindowTextW(input,buf,81)) {
+            previous=buf;
+            SetWindowTextW(input,L"");
+            append(L"rrs> "+previous);
+            execute(parse_command(previous));
+        }
+        return true;
+    }
+    void button(const DRAWITEMSTRUCT& item) {
+        auto dc=item.hDC;
+        bool disabled=item.itemState & ODS_DISABLED;
+        bool active=!disabled && (item.itemState & (ODS_SELECTED|ODS_FOCUS));
+        COLORREF color=disabled?RGB(113,142,130):item.CtlID==STOP?red:item.CtlID==DNS?amber:green;
+        auto r=item.rcItem;
+        fill(dc,r,color);
+        InflateRect(&r,-1,-1);
+        fill(dc,r,active?color:panel);
+        wchar_t label[40]{};
+        GetWindowTextW(item.hwndItem,label,40);
+        draw(dc,r,label,regular,active?bg:color,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+    }
     void layout() {
         RECT r{}; GetClientRect(window, &r);
-        int x = 24;
-        const int widths[] = {125,95,145,110,125};
-        for (int i=0; i<5; ++i) { MoveWindow(buttons[i], x, 184, widths[i], 34, TRUE); x += widths[i]+8; }
-        int left = std::min(320, static_cast<int>(r.right)/3);
-        MoveWindow(log, left+36, 265, std::max(100,static_cast<int>(r.right)-left-60),
-                   std::max(60,static_cast<int>(r.bottom)-310), TRUE);
-        InvalidateRect(window, nullptr, TRUE);
+        int w=r.right, h=r.bottom, left=std::min(320,w/3);
+        int x=20;
+        const int weights[]={20,14,26,18,22};
+        for(int i=0;i<5;++i) {
+            int width=i==4?w-20-x:(w-72)*weights[i]/100;
+            MoveWindow(buttons[i],x,158,width,34,TRUE);
+            x+=width+8;
+        }
+        MoveWindow(log,left+44,236,w-left-72,h-326,TRUE);
+        MoveWindow(input,88,h-66,w-120,24,TRUE);
+        InvalidateRect(window,nullptr,TRUE);
     }
     void paint() {
-        PAINTSTRUCT ps{}; HDC dc = BeginPaint(window,&ps);
+        PAINTSTRUCT ps{}; HDC dc=BeginPaint(window,&ps);
         RECT r{}; GetClientRect(window,&r); fill(dc,r,bg);
-        int w = r.right;
-        draw(dc,{24,12,w-24,48},L"NetCheck RRS",title,ink);
-        draw(dc,{24,48,w-24,74},L"Rapid Response System  •  v0.3.0 Alpha",regular,muted);
-        draw(dc,{24,78,w-24,102},status + (simulated ? L"  |  DADOS SIMULADOS" : L""),regular,simulated?blue:ink);
-        int cw = (w-48-3*12)/4;
-        const std::wstring labels[] = {L"LATÊNCIA",L"INTERFACE ATIVA*",L"GATEWAY",L"ROTA (TRACE)"};
-        const std::wstring values[] = {wide(model.latency()),wide(model.adapter()),wide(model.gateway_latency()),wide(model.trace())};
+        int w=r.right,h=r.bottom,left=std::min(320,w/3);
+        draw(dc,{20,7,335,46},L">_ NETCHECK RRS",title,green);
+        draw(dc,{340,9,w-20,46},L"RAPID RESPONSE SYSTEM  //  v0.4.0 ALPHA",mono,muted,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+        fill(dc,{20,47,w-20,48},rule);
+        draw(dc,{20,49,w-20,80},(simulated?L"[ SIMULAÇÃO ]  ":L"[ IPv4 ]  ")+status,regular,simulated?amber:ink);
+        const wchar_t* labels[]={L"LATÊNCIA",L"INTERFACE ATIVA*",L"GATEWAY",L"ROTA / TRACE"};
+        const std::wstring values[]={wide(model.latency()),wide(model.adapter()),wide(model.gateway_latency()),wide(model.trace())};
         for(int i=0;i<4;++i) {
-            int x=24+i*(cw+12);
-            fill(dc,{x,110,x+cw,174},RGB(255,255,255));
-            draw(dc,{x+12,116,x+cw-8,136},labels[i],caption_font,muted);
-            draw(dc,{x+12,136,x+cw-8,166},values[i],metric,i==0&&model.alert?red:ink);
+            int x=20+i*(w-32)/4,end=12+(i+1)*(w-32)/4;
+            fill(dc,{x,82,end,146},panel);
+            fill(dc,{x,82,x+2,146},i==0&&model.alert?red:rule);
+            draw(dc,{x+12,86,end-6,108},labels[i],caption_font,muted);
+            draw(dc,{x+12,108,end-6,140},values[i],metric,i==0&&model.alert?red:ink);
         }
-        int left=std::min(320,w/3);
-        draw(dc,{24,230,left+24,259},L"Último diagnóstico",metric,ink);
-        draw(dc,{left+36,230,w-24,259},L"Histórico da sessão",metric,ink);
-        fill(dc,{24,265,left+24,r.bottom-45},RGB(255,255,255));
+        draw(dc,{20,196,left+20,228},L"// ÚLTIMO DIAGNÓSTICO",regular,green);
+        draw(dc,{left+36,196,w-20,228},L"// HISTÓRICO DA SESSÃO",regular,green);
+        fill(dc,{20,228,left+20,h-82},panel);
+        fill(dc,{left+36,228,w-20,h-82},panel);
         const wchar_t* names[]={L"Interfaces",L"Rota IPv4",L"Gateway",L"Internet",L"DNS",L"TCP"};
+        int step=std::min(40,(h-324)/8);
         for(int i=0;i<6;++i) {
-            int y=273+i*38;
+            int y=234+i*step;
             const Check* c=nullptr;
-            if (model.last) {
+            if(model.last) {
                 const auto& d=*model.last;
                 const Check* checks[]={&d.interfaces_status,&d.route,&d.gateway,&d.internet,&d.dns,&d.tcp};
                 c=checks[i];
             }
-            draw(dc,{36,y,left-60,y+30},names[i],regular,ink);
-            draw(dc,{left-85,y,left+12,y+30},c?check_text(*c):L"--",caption_font,c?state_color(c->state):muted,
+            draw(dc,{32,y,140,y+step},names[i],regular,ink);
+            draw(dc,{140,y,left+8,y+step},c?check_text(*c):L"--",mono,c?state_color(c->state):muted,
                  DT_RIGHT|DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS|DT_NOPREFIX);
         }
-        int y=273+6*38;
-        draw(dc,{36,y,left+12,y+28},model.alert?L"ALERTA ICMP ATIVO":L"Incidente ICMP: sem alerta",regular,model.alert?red:green);
-        draw(dc,{36,y+28,left+12,y+53},L"Respostas: "+std::to_wstring(model.replies)+L" / "+std::to_wstring(model.samples),caption_font,muted);
-        draw(dc,{24,r.bottom-40,w-24,r.bottom-10},L"* Interface ativa estimada. CSV local: "+std::wstring(simulated?L"netcheck-gui-demo.csv":L"netcheck-gui.csv"),caption_font,muted);
+        int y=234+6*step;
+        fill(dc,{32,y,left+8,y+1},rule);
+        draw(dc,{32,y,left+8,y+step},!model.samples?L"ICMP / sem amostras":model.alert?L"ICMP / ALERTA ATIVO":L"ICMP / sem alerta",
+             regular,!model.samples?muted:model.alert?red:green);
+        draw(dc,{32,y+step,left+8,y+2*step},L"Respostas: "+std::to_wstring(model.replies)+L" / "+std::to_wstring(model.samples),mono,muted);
+        fill(dc,{20,h-74,w-20,h-34},rule);
+        fill(dc,{21,h-73,w-21,h-35},panel);
+        draw(dc,{32,h-74,88,h-34},L"rrs>",metric,green);
+        draw(dc,{20,h-33,w-20,h},L"F1-F5  |  ajuda  |  * Interface estimada  |  CSV: "+std::wstring(simulated?L"netcheck-gui-demo.csv":L"netcheck-gui.csv"),caption_font,muted);
         EndPaint(window,&ps);
     }
     bool create(HWND hwnd) {
         window=hwnd;
-        regular=CreateFontW(-17,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
-        title=CreateFontW(-32,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
-        metric=CreateFontW(-21,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
-        caption_font=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
+        regular=CreateFontW(-17,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Consolas");
+        title=CreateFontW(-32,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Consolas");
+        metric=CreateFontW(-21,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Consolas");
+        caption_font=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Consolas");
         mono=CreateFontW(-15,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Consolas");
-        const wchar_t* labels[]={L"Monitorar",L"Parar",L"Diagnosticar",L"Simular",L"Limpar DNS"};
+        const wchar_t* labels[]={L"F1 Monitorar",L"F2 Parar",L"F3 Diagnosticar",L"F4 Simular",L"F5 Limpar DNS"};
         for(int i=0;i<5;++i) {
-            buttons[i]=CreateWindowW(L"BUTTON",labels[i],WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
+            buttons[i]=CreateWindowW(L"BUTTON",labels[i],WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
                 0,0,0,0,hwnd,reinterpret_cast<HMENU>(static_cast<INT_PTR>(START+i)),nullptr,nullptr);
             if(!buttons[i]) return false;
             SendMessageW(buttons[i],WM_SETFONT,reinterpret_cast<WPARAM>(regular),TRUE);
         }
-        log=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP|ES_MULTILINE|
-                           ES_READONLY|ES_AUTOVSCROLL|ES_AUTOHSCROLL|WS_VSCROLL|WS_HSCROLL,0,0,0,0,hwnd,nullptr,nullptr,nullptr);
+        log=CreateWindowExW(0,L"EDIT",L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP|ES_MULTILINE|
+                           ES_READONLY|ES_AUTOVSCROLL|WS_VSCROLL,0,0,0,0,hwnd,nullptr,nullptr,nullptr);
         if(!log) return false;
         SendMessageW(log,WM_SETFONT,reinterpret_cast<WPARAM>(mono),TRUE);
         SendMessageW(log,EM_SETLIMITTEXT,200000,0);
-        controls(); layout(); return true;
+        input=CreateWindowW(L"EDIT",L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP|ES_AUTOHSCROLL,
+                            0,0,0,0,hwnd,nullptr,nullptr,nullptr);
+        if (!input || !brush) return false;
+        SendMessageW(input,WM_SETFONT,reinterpret_cast<WPARAM>(regular),TRUE);
+        SendMessageW(input,EM_SETLIMITTEXT,80,0);
+        controls(); layout(); help(); return true;
     }
     ~App() {
         stop=true; if(worker.joinable()) worker.join();
+        if(brush) DeleteObject(brush);
         for(auto font:{regular,title,metric,caption_font,mono}) if(font) DeleteObject(font);
     }
 };
@@ -305,23 +392,26 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch(msg) {
         case WM_CREATE: return app->create(hwnd)?0:-1;
         case WM_GETMINMAXINFO: {
-            auto* m=reinterpret_cast<MINMAXINFO*>(lp); m->ptMinTrackSize={820,700}; return 0;
+            auto* m=reinterpret_cast<MINMAXINFO*>(lp); m->ptMinTrackSize={820,610}; return 0;
         }
         case WM_SIZE: if(app->log) app->layout(); return 0;
         case WM_ERASEBKGND: return 1;
         case WM_PAINT: app->paint(); return 0;
         case WM_EVENT: app->drain(); return 0;
+        case WM_CTLCOLOREDIT:
+        case WM_CTLCOLORSTATIC: {
+            auto dc=reinterpret_cast<HDC>(wp);
+            SetTextColor(dc,reinterpret_cast<HWND>(lp)==app->input?green:ink);
+            SetBkColor(dc,panel);
+            return reinterpret_cast<LRESULT>(app->brush);
+        }
+        case WM_DRAWITEM:
+            if(wp>=START && wp<=DNS) { app->button(*reinterpret_cast<DRAWITEMSTRUCT*>(lp)); return TRUE; }
+            break;
         case WM_COMMAND:
-            if(HIWORD(wp)==BN_CLICKED) {
-                switch(LOWORD(wp)) {
-                    case START: app->begin(Mode::monitor); break;
-                    case STOP: app->stop=true; app->status=L"Parando após a operação em curso"; app->controls(); break;
-                    case DIAG: app->begin(Mode::diagnosis); break;
-                    case DEMO: app->begin(Mode::demo); break;
-                    case DNS: if(MessageBoxW(hwnd,L"Limpar o cache de resolução DNS do Windows? Pode exigir permissão administrativa.",
-                                        L"Confirmar recuperação",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES) app->begin(Mode::flush); break;
-                    default: break;
-                }
+            if(HIWORD(wp)==BN_CLICKED && LOWORD(wp)>=START && LOWORD(wp)<=DNS) {
+                app->execute(actions[LOWORD(wp)-START]);
+                SetFocus(app->input);
                 return 0;
             }
             break;
@@ -343,16 +433,19 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE,LPSTR command,int show) {
     wc.lpszClassName=L"NetCheckRRSWindow"; wc.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));
     wc.hIcon=LoadIconW(nullptr,MAKEINTRESOURCEW(32512));
     if(!RegisterClassW(&wc)) return 1;
-    HWND window=CreateWindowExW(0,wc.lpszClassName,L"NetCheck RRS",WS_OVERLAPPEDWINDOW,
-                               CW_USEDEFAULT,CW_USEDEFAULT,1020,760,nullptr,nullptr,instance,&app);
+    HWND window=CreateWindowExW(0,wc.lpszClassName,L"NetCheck RRS",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
+                               CW_USEDEFAULT,CW_USEDEFAULT,1020,700,nullptr,nullptr,instance,&app);
     if(!window) return 1;
     ShowWindow(window,app.self_test ? SW_HIDE : show); UpdateWindow(window);
-    if(app.self_test) { app.begin(Mode::demo); if(!app.running) return 1; }
+    if(app.self_test) { app.execute(parse_command(L"simular")); if(!app.running) return 1; }
+    if(!app.self_test) SetFocus(app.input);
     MSG msg{};
     BOOL result;
     while((result=GetMessageW(&msg,nullptr,0,0))>0) {
+        if(app.key(msg)) continue;
         if(!IsDialogMessageW(window,&msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
     }
     return result<0?1:static_cast<int>(msg.wParam);
 }
 #endif
+

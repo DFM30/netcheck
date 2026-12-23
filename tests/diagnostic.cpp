@@ -1,3 +1,4 @@
+#include "../src/terminal.hpp"
 #include "../src/diagnostic.hpp"
 #include "../src/report.hpp"
 #include "../src/gui_model.hpp"
@@ -5,6 +6,16 @@
 #include <cassert>
 using namespace rrs;
 int main() {
+    using rrs::parse_command; using rrs::Command;
+    assert(parse_command(L"  MONITORAR ") == Command::monitor);
+    assert(parse_command(L"parar") == Command::stop);
+    assert(parse_command(L"diagnosticar") == Command::diagnose);
+    assert(parse_command(L"Simular") == Command::simulate);
+    assert(parse_command(L"limpar DNS") == Command::flush);
+    assert(parse_command(L"?") == Command::help);
+    assert(parse_command(L"cls") == Command::clear);
+    assert(parse_command(L" ") == Command::unknown);
+    assert(parse_command(L"simular && limpar dns") == Command::unknown);
     Monitor m;
     assert(m.update(State::fail).empty());
     assert(m.update(State::error) == "CHECK_ERROR");
@@ -54,3 +65,4 @@ int main() {
     assert(std::string(name(State::hop_reached)) == "HOP_REACHED");
     assert(std::string(name(State::no_response)) == "NO_RESPONSE");
 }
+
